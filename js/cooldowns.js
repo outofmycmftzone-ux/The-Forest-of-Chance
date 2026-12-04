@@ -91,16 +91,10 @@ export async function recordChallengePresented(
     ...visiblePlayerIds
   ]);
 
-  const existingExpiry =
-    session.promptCooldowns[prompt.id]?.expiresAtCompletedTurn;
-
   session.promptCooldowns[prompt.id] = {
     presentedAtCompletedTurn: session.completedTurns,
     expiresAtCompletedTurn:
-      Number.isFinite(existingExpiry) &&
-      existingExpiry > session.completedTurns
-        ? existingExpiry
-        : session.completedTurns + PROMPT_COOLDOWN_TURNS
+      session.completedTurns + PROMPT_COOLDOWN_TURNS
   };
 
   for (const playerId of playerIds) {
