@@ -1,59 +1,126 @@
+
+import {
+  initializeInterface,
+  destroyInterface,
+  showScreen,
+  showPauseMenu,
+  hidePauseMenu,
+  setStatus
+} from "./interface.js";
+
+import {
+  getActiveSession
+} from "./session.js";
+
 const APP_NAME = "The Forest of Chance";
 
 const state = {
+  initialized: false,
   currentScreen: "home",
-  initialized: false
-};
-
-const elements = {
-  app: document.getElementById("app"),
-  home: document.getElementById("screen-home"),
-  status: document.getElementById("app-status")
+  activeSessionExists: false,
+  serviceWorkerRegistered: false
 };
 
 function updateStatus(message) {
-  if (elements.status) {
-    elements.status.textContent = message;
-  }
-}
-
-function showScreen(screenName) {
-  const screens = document.querySelectorAll(".screen");
-
-  screens.forEach(screen => {
-    screen.classList.toggle(
-      "active",
-      screen.id === `screen-${screenName}`
-    );
-  });
-
-  state.currentScreen = screenName;
+  setStatus(message, "#app-status");
 }
 
 async function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) {
     updateStatus("Offline support is unavailable in this browser.");
-    return;
+    return false;
   }
 
   try {
     await navigator.serviceWorker.register("./service-worker.js");
-    updateStatus("The forest awaits.");
+
+    state.serviceWorkerRegistered = true;
+
+    return true;
   } catch (error) {
     console.error("Service worker registration failed:", error);
     updateStatus("The forest awaits. Offline setup is pending.");
+
+    return false;
   }
 }
 
-async function initializeApp() {
-  if (state.initialized) return;
+async function checkSavedGame() {
+  try {
+    const session = await getActiveSession();
 
-  showScreen("home");
-  state.initialized = true;
+    state.activeSessionExists = Boolean(session);
+
+    if (session) {
+      updateStatus("An unfinished game is saved.");
+      return session;
+    }
+
+    updateStatus("The forest awaits.");
+
+    return null;
+  } catch (error) {
+    console.error("Saved game check failed:", error);
+    updateStatus("Local game storage is unavailable.");
+
+    return null;
+  }
+}
+
+function handleAction(action) {
+  try {
+    switch (action) {
+      case "home":
+        hidePauseMenu();
+        showScreen("home");
+        state.currentScreen = "home";
+        break;
+
+      case "pause":
+        showPauseMenu();
+        break;
+
+      case "resume":
+        hidePauseMenu();
+        break;
+
+      default:
+        console.warn(`Unregistered interface action: ${action}`);
+        updateStatus("That action is not connected yet.");
+    }
+  } catch (error) {
+    console.error("Interface action failed:", error);
+    updateStatus(error.message || "Something went wrong.");
+  }
+}
+
+export async function initializeApp() {
+  if (state.initialized) return;
 
   document.title = APP_NAME;
 
+  initializeInterface({
+    onAction: handleAction
+  });
+
+  showScreen("home");
+  state.currentScreen = "home";
+
+  state.initialized = true;
+
+  await checkSavedGame();
   await registerServiceWorker();
+}
+
+export function getAppState() {
+  return {
+    ...state
+  };
+}
+
+export function shutdownApp() {
+  destroyInterface();
+  state.initialized = false;
 }
 
 initializeApp();
