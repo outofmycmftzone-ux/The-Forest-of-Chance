@@ -1,6 +1,6 @@
 
 const CACHE_PREFIX = "forest-of-chance-";
-const CACHE_NAME = `${CACHE_PREFIX}v3`;
+const CACHE_NAME = `${CACHE_PREFIX}v4`;
 
 const APP_FILES = [
   "./",
@@ -75,6 +75,7 @@ self.addEventListener("fetch", event => {
         .then(response => {
           if (response.ok) {
             const copy = response.clone();
+
             caches.open(CACHE_NAME)
               .then(cache => cache.put("./", copy));
           }
