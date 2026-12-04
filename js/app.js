@@ -5,12 +5,42 @@ import {
   showScreen,
   showPauseMenu,
   hidePauseMenu,
-  setStatus
+  setStatus,
+  setResumeAvailable,
+  renderPlayerReveal,
+  clearPlayerReveal,
+  renderTurnIndicator,
+  renderTurnPhase,
+  renderChallengeTypeSelection,
+  renderParticipantSelection,
+  getSelectedParticipantIds,
+  renderChallenge,
+  clearChallengeDisplay,
+  setBottleSpinning,
+  setGameStatus
 } from "./interface.js";
 
 import {
-  getActiveSession
+  getPlayers,
+  getPresentPlayers,
+  createPlayer,
+  removePlayer
+} from "./players.js";
+
+import {
+  getActiveSession,
+  startNewGame
 } from "./session.js";
+
+import {
+  beginNextTurn,
+  chooseChallengeType,
+  getParticipantOptions,
+  confirmParticipants,
+  presentChallenge,
+  finishCurrentTurn,
+  getCurrentTurn
+} from "./gameplay.js";
 
 const APP_NAME = "The Forest of Chance";
 
@@ -20,7 +50,10 @@ const state = {
   activeSessionExists: false,
   serviceWorkerRegistered: false,
   updateWaiting: false,
-  updateActivating: false
+  updateActivating: false,
+  actionBusy: false,
+  spinTimer: null,
+  nextTurnTimer: null
 };
 
 let serviceWorkerRegistration = null;
@@ -29,6 +62,79 @@ let visibilityChangeHandler = null;
 
 function updateStatus(message) {
   setStatus(message, "#app-status");
+}
+
+function updateSetupStatus(message) {
+  const element = document.querySelector("[data-setup-status]");
+  if (element) element.textContent = message || "";
+}
+
+function navigate(screen) {
+  showScreen(screen);
+  state.currentScreen = screen;
+}
+
+function clearTimers() {
+  if (state.spinTimer) {
+    window.clearTimeout(state.spinTimer);
+    state.spinTimer = null;
+  }
+
+  if (state.nextTurnTimer) {
+    window.clearTimeout(state.nextTurnTimer);
+    state.nextTurnTimer = null;
+  }
+
+  setBottleSpinning(false);
+}
+
+async function refreshPlayerRoster() {
+  const players = await getPlayers();
+  const roster = document.querySelector("[data-player-roster]");
+  const count = document.querySelector("[data-player-count]");
+  const startButton = document.querySelector('[data-action="start-game"]');
+
+  if (count) {
+    count.textContent = `${players.length} player${players.length === 1 ? "" : "s"}`;
+  }
+
+  if (roster) {
+    roster.replaceChildren();
+
+    if (players.length === 0) {
+      const empty = document.createElement("p");
+      empty.dataset.playerEmptyState = "";
+      empty.textContent = "No players have been added yet.";
+      roster.append(empty);
+    } else {
+      players.forEach(player => {
+        const row = document.createElement("div");
+        row.className = "setup-player-row";
+
+        const name = document.createElement("span");
+        name.textContent = player.name;
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "text-button";
+        removeButton.dataset.action = "remove-player";
+        removeButton.dataset.playerId = player.id;
+        removeButton.textContent = "Remove";
+        removeButton.disabled = state.activeSessionExists;
+
+        row.append(name, removeButton);
+        roster.append(row);
+      });
+    }
+  }
+
+  if (startButton) {
+    startButton.disabled =
+      players.filter(player => player.isPresent).length === 0 ||
+      state.activeSessionExists;
+  }
+
+  return players;
 }
 
 async function hasUnfinishedGame() {
@@ -124,6 +230,7 @@ async function checkSavedGame() {
     const session = await getActiveSession();
 
     state.activeSessionExists = Boolean(session);
+    setResumeAvailable(state.activeSessionExists);
 
     if (session) {
       updateStatus("An unfinished game is saved.");
@@ -139,31 +246,379 @@ async function checkSavedGame() {
   }
 }
 
-function handleAction(action) {
-  try {
-    switch (action) {
-      case "home":
-        hidePauseMenu();
-        showScreen("home");
-        state.currentScreen = "home";
-        break;
-
-      case "pause":
-        showPauseMenu();
-        break;
-
-      case "resume":
-        hidePauseMenu();
-        break;
-
-      default:
-        console.warn(`Unregistered interface action: ${action}`);
-        updateStatus("That action is not connected yet.");
-    }
-  } catch (error) {
-    console.error("Interface action failed:", error);
-    updateStatus(error.message || "Something went wrong.");
+function showSelectedPlayer(player, turn, spin = false) {
+  if (!player || !turn) {
+    throw new Error("The selected player could not be loaded.");
   }
+
+  clearPlayerReveal();
+  clearChallengeDisplay();
+  renderTurnIndicator(turn.turnNumber, player.name);
+  renderTurnPhase("player-selected");
+  setGameStatus("");
+
+  if (!spin) {
+    setBottleSpinning(false);
+    renderPlayerReveal(player);
+    renderChallengeTypeSelection();
+    return;
+  }
+
+  setBottleSpinning(true);
+
+  state.spinTimer = window.setTimeout(() => {
+    state.spinTimer = null;
+    setBottleSpinning(false);
+    renderPlayerReveal(player);
+    renderChallengeTypeSelection();
+  }, 3000);
+}
+
+function showPresentedChallenge(result) {
+  if (!result?.prompt || !result?.player) {
+    throw new Error("The selected challenge could not be displayed.");
+  }
+
+  clearTimers();
+  renderPlayerReveal(result.player);
+  renderTurnIndicator(result.turn.turnNumber, result.player.name);
+  renderChallenge(result.prompt, result.player, result.participants || []);
+  setGameStatus("");
+}
+
+async function presentSelectedPrompt(prompt) {
+  const options = await getParticipantOptions(prompt);
+
+  const needsParticipants =
+    options.partnerRequired ||
+    options.minimum > 0 ||
+    options.maximum > 0;
+
+  if (!needsParticipants) {
+    const result = await presentChallenge(prompt);
+    showPresentedChallenge(result);
+    return;
+  }
+
+  renderTurnPhase("prompt-selected");
+
+  renderParticipantSelection(options.candidates, {
+    minimum: options.minimum,
+    maximum: options.maximum,
+    selection: options.selection,
+    partner: options.partner
+  });
+
+  setGameStatus("Confirm who will join this challenge.");
+}
+
+async function startNextTurn() {
+  const session = await getActiveSession();
+
+  if (!session) {
+    throw new Error("There is no active game.");
+  }
+
+  const result = await beginNextTurn();
+
+  state.activeSessionExists = true;
+  setResumeAvailable(true);
+
+  showSelectedPlayer(result.player, result.turn, true);
+}
+
+async function restoreCurrentGame() {
+  const session = await getActiveSession();
+
+  if (!session) {
+    state.activeSessionExists = false;
+    setResumeAvailable(false);
+    navigate("home");
+    updateStatus("There is no unfinished game to resume.");
+    return false;
+  }
+
+  state.activeSessionExists = true;
+  setResumeAvailable(true);
+  navigate("gameplay");
+
+  const turn = session.currentTurn;
+
+  if (!turn || turn.completed) {
+    await startNextTurn();
+    return true;
+  }
+
+  const current = await getCurrentTurn();
+
+  if (!current?.player) {
+    throw new Error("The current player could not be restored.");
+  }
+
+  clearTimers();
+  renderPlayerReveal(current.player);
+  renderTurnIndicator(turn.turnNumber, current.player.name);
+
+  if (turn.phase === "player-selected") {
+    clearChallengeDisplay();
+    renderChallengeTypeSelection();
+    renderTurnPhase("player-selected");
+    return true;
+  }
+
+  if (!current.prompt) {
+    throw new Error("The saved challenge could not be restored.");
+  }
+
+  if (turn.phase === "prompt-selected") {
+    await presentSelectedPrompt(current.prompt);
+    return true;
+  }
+
+  if (turn.phase === "ready-to-present") {
+    const result = await presentChallenge(current.prompt);
+    showPresentedChallenge(result);
+    return true;
+  }
+
+  if (turn.phase === "presented") {
+    showPresentedChallenge(current);
+    return true;
+  }
+
+  throw new Error("The saved turn has an unknown state.");
+}
+
+async function startGame() {
+  const existing = await getActiveSession();
+
+  if (existing) {
+    updateSetupStatus("An unfinished game already exists. Resume it from the entrance.");
+    state.activeSessionExists = true;
+    setResumeAvailable(true);
+    await refreshPlayerRoster();
+    return;
+  }
+
+  const players = await getPresentPlayers();
+
+  if (players.length === 0) {
+    updateSetupStatus("Add at least one player before starting.");
+    return;
+  }
+
+  await startNewGame({});
+
+  state.activeSessionExists = true;
+  setResumeAvailable(true);
+  navigate("gameplay");
+
+  await startNextTurn();
+}
+
+async function addPlayer() {
+  const input = document.querySelector("[data-player-name-input]");
+  const name = input?.value.trim();
+
+  if (!name) {
+    updateSetupStatus("Enter a player name first.");
+    input?.focus();
+    return;
+  }
+
+  await createPlayer(name);
+
+  if (input) {
+    input.value = "";
+    input.focus();
+  }
+
+  await refreshPlayerRoster();
+  updateSetupStatus("Player added.");
+}
+
+async function deletePlayer(details) {
+  if (state.activeSessionExists) {
+    updateSetupStatus("Players cannot be removed during an active game.");
+    return;
+  }
+
+  const playerId = details.control?.dataset.playerId;
+
+  if (!playerId) return;
+
+  const players = await getPlayers();
+  const player = players.find(item => item.id === playerId);
+
+  if (!player) return;
+
+  if (!window.confirm(`Remove ${player.name} from the player list?`)) {
+    return;
+  }
+
+  await removePlayer(playerId);
+  await refreshPlayerRoster();
+  updateSetupStatus(`${player.name} was removed.`);
+}
+
+async function chooseType(type) {
+  const result = await chooseChallengeType(type);
+  await presentSelectedPrompt(result.prompt);
+}
+
+async function confirmSelectedParticipants() {
+  const selectedIds = getSelectedParticipantIds();
+
+  await confirmParticipants(selectedIds);
+
+  const current = await getCurrentTurn();
+
+  if (!current?.prompt) {
+    throw new Error("The selected challenge could not be loaded.");
+  }
+
+  const result = await presentChallenge(current.prompt);
+  showPresentedChallenge(result);
+}
+
+async function finishTurn(result) {
+  await finishCurrentTurn(result);
+
+  setGameStatus(
+    result === "pass" ? "Challenge passed." : "Challenge completed."
+  );
+
+  if (state.nextTurnTimer) {
+    window.clearTimeout(state.nextTurnTimer);
+  }
+
+  state.nextTurnTimer = window.setTimeout(async () => {
+    state.nextTurnTimer = null;
+
+    if (state.currentScreen !== "gameplay") return;
+
+    try {
+      await startNextTurn();
+    } catch (error) {
+      console.error("Unable to start the next turn:", error);
+      setGameStatus(error.message || "Unable to start the next turn.");
+    }
+  }, 1500);
+}
+
+async function dispatchAction(action, details) {
+  switch (action) {
+    case "new-game": {
+      if (await hasUnfinishedGame()) {
+        updateStatus("Resume your unfinished game before starting another.");
+        setResumeAvailable(true);
+        navigate("home");
+        return;
+      }
+
+      navigate("setup");
+      await refreshPlayerRoster();
+      updateSetupStatus("");
+      break;
+    }
+
+    case "players":
+      navigate("setup");
+      await refreshPlayerRoster();
+      updateSetupStatus("");
+      break;
+
+    case "settings":
+      updateStatus("Settings are not available yet.");
+      break;
+
+    case "add-player":
+      await addPlayer();
+      break;
+
+    case "remove-player":
+      await deletePlayer(details);
+      break;
+
+    case "start-game":
+      await startGame();
+      break;
+
+    case "back-home":
+      navigate("home");
+      await checkSavedGame();
+      break;
+
+    case "resume-game":
+      await restoreCurrentGame();
+      break;
+
+    case "pause":
+      showPauseMenu();
+      break;
+
+    case "resume":
+      hidePauseMenu();
+      await restoreCurrentGame();
+      break;
+
+    case "home":
+      hidePauseMenu();
+      clearTimers();
+      navigate("home");
+      await checkSavedGame();
+      break;
+
+    case "truth":
+      await chooseType("truth");
+      break;
+
+    case "dare":
+      await chooseType("dare");
+      break;
+
+    case "confirm-participants":
+      await confirmSelectedParticipants();
+      break;
+
+    case "complete":
+      await finishTurn("complete");
+      break;
+
+    case "pass":
+      await finishTurn("pass");
+      break;
+
+    case "boundaries":
+      setGameStatus("Challenge boundaries will be added in a later setup update.");
+      break;
+
+    default:
+      console.warn(`Unregistered interface action: ${action}`);
+      updateStatus("That action is not connected yet.");
+  }
+}
+
+function handleAction(action, details = {}) {
+  if (state.actionBusy) return;
+
+  state.actionBusy = true;
+
+  void dispatchAction(action, details)
+    .catch(error => {
+      console.error("Interface action failed:", error);
+
+      const message = error?.message || "Something went wrong.";
+
+      if (state.currentScreen === "setup") {
+        updateSetupStatus(message);
+      } else {
+        setGameStatus(message);
+      }
+    })
+    .finally(() => {
+      state.actionBusy = false;
+    });
 }
 
 export async function checkForSafeUpdate() {
@@ -183,7 +638,6 @@ export async function checkForSafeUpdate() {
 function installLifecycleListeners() {
   controllerChangeHandler = () => {
     if (!state.updateActivating) return;
-
     window.location.reload();
   };
 
@@ -240,8 +694,7 @@ export async function initializeApp() {
     onAction: handleAction
   });
 
-  showScreen("home");
-  state.currentScreen = "home";
+  navigate("home");
   state.initialized = true;
 
   installLifecycleListeners();
@@ -257,6 +710,7 @@ export function getAppState() {
 }
 
 export function shutdownApp() {
+  clearTimers();
   removeLifecycleListeners();
   destroyInterface();
 
