@@ -25,7 +25,6 @@ import { getPromptDeck } from "./prompts.js";
 import {
   getPromptSelectionPool,
   getPromptsOutsidePersonalHistory,
-  resetPersonalPromptHistory,
   recordChallengePresented,
   completeTurn
 } from "./cooldowns.js";
@@ -224,7 +223,8 @@ export async function chooseChallengeType(type) {
   );
 
   if (unseenCombined.length === 0) {
-    await resetPersonalPromptHistory(player.id);
+    session.personalPromptHistory ||= {};
+    session.personalPromptHistory[player.id] = [];
   }
 
   const selectedDeck = decks[type];
@@ -287,6 +287,7 @@ export async function getParticipantOptions(prompt) {
   );
 
   const requirements = getParticipantRequirements(prompt);
+
   const partners = requirements.partnerRequired
     ? getEligiblePartners(player, context)
     : [];
@@ -534,6 +535,7 @@ export async function declineParticipant(playerId) {
   addDeclinedParticipant(turn, playerId);
 
   const requirements = getParticipantRequirements(prompt);
+
   const isRequiredPartner =
     requirements.partnerRequired &&
     player.partnerId === playerId;
@@ -711,7 +713,9 @@ export async function getCurrentTurn() {
 
   const context = await getEligibilityContext();
   const turn = session.currentTurn;
+
   const player = context.playersById.get(turn.playerId);
+
   const participants = getTurnParticipants(turn)
     .map(id => context.playersById.get(id))
     .filter(Boolean);
