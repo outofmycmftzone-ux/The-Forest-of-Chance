@@ -48,6 +48,56 @@
       </div>
     </section>
 
+    <section id="screen-setup" class="screen screen-setup" aria-label="Player setup" aria-hidden="true" tabindex="-1">
+      <div class="setup-content">
+        <header class="setup-header">
+          <p class="section-eyebrow">The gathering</p>
+          <h1>Gather your company</h1>
+          <p>Add everyone who will be playing.</p>
+        </header>
+
+        <section class="setup-player-entry" aria-label="Add a player">
+          <label for="player-name-input">Player name</label>
+          <div class="player-entry-controls">
+            <input
+              id="player-name-input"
+              type="text"
+              data-player-name-input
+              maxlength="40"
+              autocomplete="off"
+              placeholder="Enter a name"
+            >
+            <button type="button" class="primary-button" data-action="add-player">
+              Add
+            </button>
+          </div>
+        </section>
+
+        <section class="setup-roster" aria-label="Players">
+          <div class="setup-roster-heading">
+            <h2>Your company</h2>
+            <span data-player-count>0 players</span>
+          </div>
+
+          <div data-player-roster aria-live="polite">
+            <p data-player-empty-state>No players have been added yet.</p>
+          </div>
+        </section>
+
+        <p class="setup-status" data-setup-status role="status" aria-live="polite"></p>
+
+        <div class="setup-actions">
+          <button type="button" class="primary-button" data-action="start-game" disabled>
+            Start game
+          </button>
+
+          <button type="button" class="text-button" data-action="back-home">
+            Return to entrance
+          </button>
+        </div>
+      </div>
+    </section>
+
     <section id="screen-gameplay" class="screen screen-gameplay" aria-label="Gameplay" aria-hidden="true" tabindex="-1">
       <header class="game-header">
         <div class="game-brand">
@@ -89,6 +139,7 @@
 
         <section class="challenge-type-section" data-challenge-type-selection hidden>
           <p class="section-eyebrow">Choose your path</p>
+
           <div class="challenge-type-options">
             <button type="button" class="challenge-choice truth-choice" data-action="truth">
               <span class="choice-symbol" aria-hidden="true">☾</span>
