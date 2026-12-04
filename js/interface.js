@@ -2,7 +2,8 @@
 const state = {
   currentScreen: "home",
   initialized: false,
-  actionHandler: null
+  actionHandler: null,
+  lastFocusedElement: null
 };
 
 const SCREEN_PREFIX = "screen-";
@@ -35,14 +36,25 @@ function setHidden(selector, hidden, root = document) {
   return element;
 }
 
+function setDisabled(selector, disabled, root = document) {
+  const element = getElement(selector, root);
+
+  if (element) {
+    element.disabled = Boolean(disabled);
+  }
+
+  return element;
+}
+
 export function showScreen(screenName) {
   if (!screenName) {
     throw new Error("A screen name is required.");
   }
 
   const screens = getElements(".screen");
-  const targetId = `${SCREEN_PREFIX}${screenName}`;
-  const target = document.getElementById(targetId);
+  const target = document.getElementById(
+    `${SCREEN_PREFIX}${screenName}`
+  );
 
   if (!target) {
     throw new Error(`Screen "${screenName}" does not exist.`);
@@ -53,6 +65,7 @@ export function showScreen(screenName) {
 
     screen.classList.toggle("active", active);
     screen.setAttribute("aria-hidden", String(!active));
+    screen.inert = !active;
   });
 
   state.currentScreen = screenName;
@@ -75,6 +88,10 @@ export function setStatus(message, selector = "#app-status") {
   return true;
 }
 
+export function setGameStatus(message) {
+  return setStatus(message, "[data-game-status]");
+}
+
 export function setLoading(isLoading, message = "Loading...") {
   const app = getElement("#app");
 
@@ -87,6 +104,25 @@ export function setLoading(isLoading, message = "Loading...") {
   if (status && isLoading) {
     status.textContent = message;
   }
+
+  getElements("[data-action]").forEach(control => {
+    if (isLoading) {
+      control.dataset.wasDisabled = String(control.disabled);
+      control.disabled = true;
+    } else if (control.dataset.wasDisabled !== undefined) {
+      control.disabled = control.dataset.wasDisabled === "true";
+      delete control.dataset.wasDisabled;
+    }
+  });
+}
+
+export function setResumeAvailable(available) {
+  const button = getElement("[data-resume-button]");
+
+  if (!button) return false;
+
+  button.hidden = !available;
+  return true;
 }
 
 export function renderPlayerReveal(player) {
@@ -95,6 +131,7 @@ export function renderPlayerReveal(player) {
   }
 
   setText("[data-player-name]", player.name);
+  setText("[data-turn-player]", player.name);
 
   const photo = getElement("[data-player-photo]");
 
@@ -116,12 +153,41 @@ export function renderPlayerReveal(player) {
     reveal.dataset.playerId = player.id;
     reveal.hidden = false;
   }
+
+  const placeholder = getElement(".player-placeholder");
+
+  if (placeholder) {
+    placeholder.hidden = Boolean(player.photoUrl);
+  }
 }
 
-export function renderTurnIndicator(
-  turnNumber,
-  playerName = ""
-) {
+export function clearPlayerReveal() {
+  const reveal = getElement("[data-player-reveal]");
+
+  if (reveal) {
+    reveal.hidden = true;
+    delete reveal.dataset.playerId;
+  }
+
+  const photo = getElement("[data-player-photo]");
+
+  if (photo) {
+    photo.removeAttribute("src");
+    photo.alt = "";
+    photo.hidden = true;
+  }
+
+  setText("[data-player-name]", "");
+  setText("[data-turn-player]", "");
+
+  const placeholder = getElement(".player-placeholder");
+
+  if (placeholder) {
+    placeholder.hidden = false;
+  }
+}
+
+export function renderTurnIndicator(turnNumber, playerName = "") {
   if (!Number.isInteger(turnNumber) || turnNumber < 1) {
     throw new Error("A valid turn number is required.");
   }
@@ -133,16 +199,41 @@ export function renderTurnIndicator(
   }
 }
 
+export function renderTurnPhase(phase) {
+  const phases = {
+    "player-selected": "player",
+    "prompt-selected": "participants",
+    "ready-to-present": "participants",
+    "presented": "challenge"
+  };
+
+  const active = phases[phase];
+
+  setHidden(
+    "[data-challenge-type-selection]",
+    active !== "player"
+  );
+
+  setHidden(
+    "[data-participant-selection]",
+    active !== "participants"
+  );
+
+  setHidden(
+    "[data-challenge-display]",
+    active !== "challenge"
+  );
+
+  return Boolean(active);
+}
+
 export function renderChallengeTypeSelection() {
   setHidden("[data-challenge-type-selection]", false);
   setHidden("[data-challenge-display]", true);
   setHidden("[data-participant-selection]", true);
 }
 
-export function renderParticipantSelection(
-  candidates,
-  options = {}
-) {
+export function renderParticipantSelection(candidates, options = {}) {
   if (!Array.isArray(candidates)) {
     throw new Error("Participant candidates must be an array.");
   }
@@ -156,34 +247,66 @@ export function renderParticipantSelection(
   const {
     minimum = 0,
     maximum = candidates.length,
-    selectedIds = []
+    selectedIds = [],
+    selection = "manual",
+    partner = null
   } = options;
 
   const selected = new Set(selectedIds);
 
-  candidates.forEach(player => {
-    const label = document.createElement("label");
-    label.className = "participant-option";
+  if (partner) {
+    const partnerLabel = document.createElement("p");
+    partnerLabel.className = "participant-partner";
+    partnerLabel.textContent = `${partner.name} will join as the assigned partner.`;
+    container.append(partnerLabel);
+  }
 
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.name = "challenge-participant";
-    checkbox.value = player.id;
-    checkbox.checked = selected.has(player.id);
+  if (selection === "random") {
+    const randomMessage = document.createElement("p");
+    randomMessage.className = "participant-instructions";
+    randomMessage.textContent =
+      minimum === maximum
+        ? `The game will randomly select ${minimum} participant${minimum === 1 ? "" : "s"}.`
+        : `The game will randomly select between ${minimum} and ${maximum} participants.`;
 
-    const name = document.createElement("span");
-    name.textContent = player.name;
+    container.append(randomMessage);
+  } else {
+    candidates.forEach(player => {
+      const label = document.createElement("label");
+      label.className = "participant-option";
 
-    label.append(checkbox, name);
-    container.append(label);
-  });
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.name = "challenge-participant";
+      checkbox.value = player.id;
+      checkbox.checked = selected.has(player.id);
 
-  const selection = getElement("[data-participant-selection]");
+      const name = document.createElement("span");
+      name.textContent = player.name;
 
-  if (selection) {
-    selection.hidden = false;
-    selection.dataset.minimum = String(minimum);
-    selection.dataset.maximum = String(maximum);
+      label.append(checkbox, name);
+      container.append(label);
+    });
+  }
+
+  const selectionSection = getElement(
+    "[data-participant-selection]"
+  );
+
+  if (selectionSection) {
+    selectionSection.hidden = false;
+    selectionSection.dataset.minimum = String(minimum);
+    selectionSection.dataset.maximum = String(maximum);
+    selectionSection.dataset.selection = selection;
+  }
+
+  const confirmButton = getElement(
+    '[data-action="confirm-participants"]'
+  );
+
+  if (confirmButton) {
+    confirmButton.hidden = false;
+    confirmButton.disabled = false;
   }
 
   return true;
@@ -215,6 +338,8 @@ export function renderChallenge(prompt, player, participants = []) {
   setHidden("[data-challenge-type-selection]", true);
   setHidden("[data-participant-selection]", true);
   setHidden("[data-challenge-display]", false);
+
+  return true;
 }
 
 export function clearChallengeDisplay() {
@@ -225,13 +350,24 @@ export function clearChallengeDisplay() {
   setHidden("[data-challenge-display]", true);
 }
 
+export function setBottleSpinning(spinning) {
+  const stage = getElement("[data-bottle-stage]");
+
+  if (!stage) return false;
+
+  stage.classList.toggle("is-spinning", Boolean(spinning));
+
+  return true;
+}
+
 export function showPauseMenu() {
   const menu = getElement("[data-pause-menu]");
 
   if (!menu) return false;
 
+  state.lastFocusedElement = document.activeElement;
+
   menu.hidden = false;
-  menu.setAttribute("aria-modal", "true");
 
   const firstButton = getElement("button", menu);
   firstButton?.focus();
@@ -245,7 +381,12 @@ export function hidePauseMenu() {
   if (!menu) return false;
 
   menu.hidden = true;
-  menu.removeAttribute("aria-modal");
+
+  if (state.lastFocusedElement?.isConnected) {
+    state.lastFocusedElement.focus();
+  }
+
+  state.lastFocusedElement = null;
 
   return true;
 }
@@ -259,9 +400,13 @@ export function setActionHandler(handler) {
 }
 
 function handleDocumentClick(event) {
-  const control = event.target.closest("[data-action]");
+  const target = event.target instanceof Element
+    ? event.target
+    : event.target?.parentElement;
 
-  if (!control || control.disabled) return;
+  const control = target?.closest("[data-action]");
+
+  if (!control || control.disabled || control.hidden) return;
 
   const action = control.dataset.action;
 
@@ -274,16 +419,50 @@ function handleDocumentClick(event) {
   });
 }
 
-export function initializeInterface(options = {}) {
-  if (state.initialized) {
+function handleDocumentChange(event) {
+  const control = event.target;
+
+  if (
+    !(control instanceof HTMLInputElement) ||
+    control.name !== "challenge-participant"
+  ) {
     return;
   }
 
+  const selection = getElement("[data-participant-selection]");
+
+  if (!selection) return;
+
+  const minimum = Number(selection.dataset.minimum || 0);
+  const maximum = Number(selection.dataset.maximum || 0);
+  const selectedCount = getSelectedParticipantIds().length;
+
+  getElements('input[name="challenge-participant"]').forEach(input => {
+    input.disabled =
+      !input.checked &&
+      selectedCount >= maximum;
+  });
+
+  const confirmButton = getElement(
+    '[data-action="confirm-participants"]'
+  );
+
+  if (confirmButton) {
+    confirmButton.disabled =
+      selection.dataset.selection !== "random" &&
+      (selectedCount < minimum || selectedCount > maximum);
+  }
+}
+
+export function initializeInterface(options = {}) {
   if (options.onAction) {
     setActionHandler(options.onAction);
   }
 
+  if (state.initialized) return;
+
   document.addEventListener("click", handleDocumentClick);
+  document.addEventListener("change", handleDocumentChange);
 
   state.initialized = true;
 }
@@ -292,9 +471,11 @@ export function destroyInterface() {
   if (!state.initialized) return;
 
   document.removeEventListener("click", handleDocumentClick);
+  document.removeEventListener("change", handleDocumentChange);
 
   state.initialized = false;
   state.actionHandler = null;
+  state.lastFocusedElement = null;
 }
 
 export function getInterfaceState() {
