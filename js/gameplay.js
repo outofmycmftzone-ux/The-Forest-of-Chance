@@ -20,9 +20,7 @@ import {
   selectWeightedItem
 } from "./selection.js";
 
-import {
-  getPromptDeck
-} from "./prompts.js";
+import { getPromptDeck } from "./prompts.js";
 
 import {
   getPromptSelectionPool,
@@ -36,7 +34,6 @@ function normalizeType(type) {
   if (!["truth", "dare"].includes(type)) {
     throw new Error("Choose either Truth or Dare.");
   }
-
   return type;
 }
 
@@ -99,7 +96,6 @@ async function getPromptForTurn(turn) {
   }
 
   const deck = await getPromptDeck(turn.type);
-
   const prompt = deck.find(item => item.id === turn.promptId);
 
   if (!prompt) {
@@ -107,6 +103,30 @@ async function getPromptForTurn(turn) {
   }
 
   return prompt;
+}
+
+function addPersonalPromptHistory(session, playerId, promptId) {
+  session.personalPromptHistory ||= {};
+
+  const history = session.personalPromptHistory[playerId] || [];
+
+  if (!history.includes(promptId)) {
+    session.personalPromptHistory[playerId] = [
+      ...history,
+      promptId
+    ];
+  }
+}
+
+function addDeclinedParticipant(turn, playerId) {
+  turn.declinedParticipantIds ||= [];
+
+  if (!turn.declinedParticipantIds.includes(playerId)) {
+    turn.declinedParticipantIds.push(playerId);
+  }
+
+  turn.participantIds = getTurnParticipants(turn)
+    .filter(id => id !== playerId);
 }
 
 export async function beginNextTurn() {
@@ -158,6 +178,10 @@ export async function beginNextTurn() {
     promptPresented: false,
     visiblePlayerIds: [],
     participantIds: [],
+    declinedParticipantIds: [],
+    replacementAttempts: 0,
+    replacementPendingId: null,
+    replacementExposed: false,
     completed: false,
     result: null,
     createdAt: Date.now()
@@ -222,14 +246,17 @@ export async function chooseChallengeType(type) {
     );
   }
 
-  const weightedPool = calculatePromptWeights(pool);
-  const prompt = selectWeightedItem(weightedPool);
+  const prompt = selectWeightedItem(calculatePromptWeights(pool));
 
   turn.type = type;
   turn.promptId = prompt.id;
   turn.phase = "prompt-selected";
   turn.participantIds = [];
   turn.visiblePlayerIds = [];
+  turn.declinedParticipantIds = [];
+  turn.replacementAttempts = 0;
+  turn.replacementPendingId = null;
+  turn.replacementExposed = false;
   turn.promptPresented = false;
   turn.selectedAt = Date.now();
 
@@ -308,7 +335,6 @@ export async function confirmParticipants(participantIds = []) {
 
   const prompt = await getPromptForTurn(turn);
   const options = await getParticipantOptions(prompt);
-
   const uniqueIds = [...new Set(participantIds)];
 
   if (uniqueIds.length !== participantIds.length) {
@@ -380,10 +406,7 @@ export async function confirmParticipants(participantIds = []) {
   };
 }
 
-export async function presentChallenge(
-  prompt,
-  visiblePlayerIds = []
-) {
+export async function presentChallenge(prompt, visiblePlayerIds = []) {
   if (!prompt?.id) {
     throw new Error("A valid challenge is required.");
   }
@@ -424,7 +447,6 @@ export async function presentChallenge(
 
   const context = await getEligibilityContext();
   const player = await getPlayerForTurn(turn, context);
-
   const participantIds = getTurnParticipants(turn);
 
   const requiredVisibleIds = [
@@ -444,7 +466,9 @@ export async function presentChallenge(
   );
 
   if (allVisibleIds.some(id => !eligiblePlayers.has(id))) {
-    throw new Error("A player who is no longer present cannot see this challenge.");
+    throw new Error(
+      "A player who is no longer present cannot see this challenge."
+    );
   }
 
   const result = await recordChallengePresented(
@@ -461,9 +485,218 @@ export async function presentChallenge(
   };
 }
 
+export async function declineParticipant(playerId) {
+  if (!playerId) {
+    throw new Error("A participant ID is required.");
+  }
+
+  const session = await getActiveSession();
+
+  if (!session?.currentTurn) {
+    throw new Error("There is no active turn.");
+  }
+
+  const turn = session.currentTurn;
+
+  if (!turn.promptPresented || turn.completed) {
+    throw new Error("A participant can only decline a presented challenge.");
+  }
+
+  const prompt = await getPromptForTurn(turn);
+  const context = await getEligibilityContext();
+  const player = await getPlayerForTurn(turn, context);
+
+  turn.declinedParticipantIds ||= [];
+  turn.replacementAttempts ||= 0;
+
+  if (turn.replacementPendingId) {
+    if (turn.replacementPendingId !== playerId) {
+      throw new Error("Only the selected replacement can respond.");
+    }
+
+    addDeclinedParticipant(turn, playerId);
+    turn.replacementPendingId = null;
+    turn.replacementExposed = false;
+
+    await saveActiveSession(session);
+
+    return {
+      status: "player-may-pass",
+      reason: "replacement-declined",
+      turn
+    };
+  }
+
+  if (!getTurnParticipants(turn).includes(playerId)) {
+    throw new Error("This player is not an active challenge participant.");
+  }
+
+  addDeclinedParticipant(turn, playerId);
+
+  const requirements = getParticipantRequirements(prompt);
+  const isRequiredPartner =
+    requirements.partnerRequired &&
+    player.partnerId === playerId;
+
+  if (isRequiredPartner) {
+    await saveActiveSession(session);
+
+    return {
+      status: "player-may-pass",
+      reason: "partner-declined",
+      turn
+    };
+  }
+
+  if (turn.replacementAttempts >= 1) {
+    await saveActiveSession(session);
+
+    return {
+      status: "player-may-pass",
+      reason: "replacement-already-used",
+      turn
+    };
+  }
+
+  const unavailableIds = new Set([
+    player.id,
+    ...getTurnParticipants(turn),
+    ...turn.declinedParticipantIds
+  ]);
+
+  const candidates = getEligibleAdditionalParticipants(
+    player,
+    prompt,
+    context
+  ).filter(candidate => !unavailableIds.has(candidate.id));
+
+  if (candidates.length === 0) {
+    await saveActiveSession(session);
+
+    return {
+      status: "player-may-pass",
+      reason: "no-eligible-replacement",
+      turn
+    };
+  }
+
+  const replacement = selectRandomItem(candidates);
+
+  turn.participantIds.push(replacement.id);
+  turn.replacementAttempts = 1;
+  turn.replacementPendingId = replacement.id;
+  turn.replacementExposed = false;
+  turn.replacementSelectedAt = Date.now();
+
+  await saveActiveSession(session);
+
+  return {
+    status: "replacement-selected",
+    replacement,
+    prompt,
+    player,
+    turn
+  };
+}
+
+export async function presentReplacementChallenge(playerId) {
+  const session = await getActiveSession();
+
+  if (!session?.currentTurn) {
+    throw new Error("There is no active turn.");
+  }
+
+  const turn = session.currentTurn;
+
+  if (
+    !turn.promptPresented ||
+    turn.replacementPendingId !== playerId
+  ) {
+    throw new Error("This player is not the pending replacement.");
+  }
+
+  if (turn.replacementExposed) {
+    throw new Error("This replacement has already seen the challenge.");
+  }
+
+  const context = await getEligibilityContext();
+  const replacement = context.playersById.get(playerId);
+
+  if (!replacement) {
+    throw new Error("The replacement player is no longer present.");
+  }
+
+  const prompt = await getPromptForTurn(turn);
+
+  addPersonalPromptHistory(session, playerId, prompt.id);
+
+  turn.visiblePlayerIds = [
+    ...new Set([
+      ...(turn.visiblePlayerIds || []),
+      playerId
+    ])
+  ];
+
+  turn.replacementExposed = true;
+  turn.replacementExposedAt = Date.now();
+
+  await saveActiveSession(session);
+
+  return {
+    replacement,
+    prompt,
+    turn
+  };
+}
+
+export async function acceptReplacementParticipant(playerId) {
+  const session = await getActiveSession();
+
+  if (!session?.currentTurn) {
+    throw new Error("There is no active turn.");
+  }
+
+  const turn = session.currentTurn;
+
+  if (
+    turn.replacementPendingId !== playerId ||
+    !turn.replacementExposed
+  ) {
+    throw new Error("This replacement has not been shown the challenge.");
+  }
+
+  const context = await getEligibilityContext();
+
+  if (!context.playersById.has(playerId)) {
+    throw new Error("The replacement player is no longer present.");
+  }
+
+  turn.replacementPendingId = null;
+  turn.replacementExposed = false;
+  turn.replacementAcceptedAt = Date.now();
+  turn.phase = "presented";
+
+  await saveActiveSession(session);
+
+  return {
+    player: context.playersById.get(playerId),
+    turn
+  };
+}
+
 export async function finishCurrentTurn(result = "complete") {
   if (!["complete", "pass"].includes(result)) {
     throw new Error("Choose complete or pass.");
+  }
+
+  const session = await getActiveSession();
+
+  if (!session?.currentTurn) {
+    throw new Error("There is no active turn.");
+  }
+
+  if (session.currentTurn.replacementPendingId) {
+    throw new Error("The replacement must respond before the turn can end.");
   }
 
   return completeTurn(result);
@@ -477,13 +710,28 @@ export async function getCurrentTurn() {
   }
 
   const context = await getEligibilityContext();
-  const player = context.playersById.get(
-    session.currentTurn.playerId
-  );
+  const turn = session.currentTurn;
+  const player = context.playersById.get(turn.playerId);
+  const participants = getTurnParticipants(turn)
+    .map(id => context.playersById.get(id))
+    .filter(Boolean);
+
+  let prompt = null;
+
+  if (turn.promptId && turn.type) {
+    try {
+      prompt = await getPromptForTurn(turn);
+    } catch {
+      prompt = null;
+    }
+  }
 
   return {
-    turn: session.currentTurn,
-    player: player || null
+    turn,
+    player: player || null,
+    participants,
+    prompt,
+    pendingReplacementId: turn.replacementPendingId || null
   };
 }
 
