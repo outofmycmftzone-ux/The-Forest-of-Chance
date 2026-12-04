@@ -1,6 +1,7 @@
 
 import { getSetup } from "./setup.js";
 import { getPresentPlayers } from "./players.js";
+import { getPromptDeck } from "./prompts.js";
 
 const VALID_BOUNDARIES = [
   "publicAffection",
@@ -8,14 +9,6 @@ const VALID_BOUNDARIES = [
   "privateChallenges",
   "groupChallenges"
 ];
-
-function isValidPlayer(player) {
-  return Boolean(
-    player &&
-    typeof player.id === "string" &&
-    player.id.length > 0
-  );
-}
 
 function getRequirements(prompt) {
   return prompt?.requirements || {};
@@ -25,14 +18,10 @@ function getAdditionalRequirements(prompt) {
   const additional = getRequirements(prompt).additionalParticipants || {};
 
   return {
-    minimum: Number.isInteger(additional.minimum)
-      ? additional.minimum
-      : 0,
-    maximum: Number.isInteger(additional.maximum)
-      ? additional.maximum
-      : 0,
-    selection: additional.selection || "none",
-    allowAssignedPartners: additional.allowAssignedPartners === true
+    minimum: additional.minimum ?? 0,
+    maximum: additional.maximum ?? 0,
+    selection: additional.selection ?? "none",
+    allowAssignedPartners: Boolean(additional.allowAssignedPartners)
   };
 }
 
@@ -41,93 +30,104 @@ function isIntimatePrompt(prompt) {
 }
 
 function requiresPrivateBoundary(prompt) {
-  return getRequirements(prompt).privacy === "private";
+  const requirements = getRequirements(prompt);
+
+  return (
+    requirements.privacy === "private" ||
+    requirements.boundaries?.includes("privateChallenges") ||
+    (isIntimatePrompt(prompt) && requirements.privacy !== "group")
+  );
 }
 
 function requiresGroupBoundary(prompt) {
   const additional = getAdditionalRequirements(prompt);
 
   return (
-    !getRequirements(prompt).partnerRequired &&
-    (additional.minimum > 0 || additional.maximum > 0)
+    additional.minimum > 0 ||
+    additional.maximum > 0 ||
+    getRequirements(prompt).boundaries?.includes("groupChallenges")
   );
 }
 
 function requiresCoupleBoundary(prompt) {
   return (
     isIntimatePrompt(prompt) &&
-    getRequirements(prompt).partnerRequired === true
+    Boolean(getRequirements(prompt).partnerRequired)
   );
 }
 
+function normalizeContext(context) {
+  if (context?.setup && Array.isArray(context.presentPlayers)) {
+    return context;
+  }
+
+  return null;
+}
+
 export async function getEligibilityContext() {
-  const [setup, players] = await Promise.all([
+  const [setup, presentPlayers] = await Promise.all([
     getSetup(),
     getPresentPlayers()
   ]);
 
   return {
     setup,
-    players,
-    playerById: new Map(
-      players.map(player => [player.id, player])
+    presentPlayers,
+    playersById: new Map(
+      presentPlayers.map(player => [player.id, player])
     )
   };
 }
 
 export function isPlayerAvailable(player, context) {
-  if (!isValidPlayer(player)) return false;
+  const normalized = normalizeContext(context);
 
-  return context.players.some(
-    candidate => candidate.id === player.id
+  if (!player || !normalized) {
+    return false;
+  }
+
+  return normalized.presentPlayers.some(
+    present => present.id === player.id
   );
 }
 
 export function areBoundariesSatisfied(prompt, context) {
-  const requirements = getRequirements(prompt);
-  const boundaries = Array.isArray(requirements.boundaries)
-    ? requirements.boundaries
-    : [];
+  const normalized = normalizeContext(context);
 
-  const enabledBoundaries = context.setup?.boundaries || {};
-
-  if (boundaries.some(boundary =>
-    !VALID_BOUNDARIES.includes(boundary)
-  )) {
+  if (!normalized || !prompt) {
     return false;
   }
 
-  if (boundaries.some(boundary =>
-    enabledBoundaries[boundary] !== true
-  )) {
-    return false;
+  const enabled = normalized.setup.boundaries || {};
+  const requirements = getRequirements(prompt);
+  const requested = new Set(requirements.boundaries || []);
+
+  for (const boundary of requested) {
+    if (
+      !VALID_BOUNDARIES.includes(boundary) ||
+      enabled[boundary] !== true
+    ) {
+      return false;
+    }
   }
 
   if (
     requiresPrivateBoundary(prompt) &&
-    enabledBoundaries.privateChallenges !== true
+    enabled.privateChallenges !== true
   ) {
     return false;
   }
 
   if (
     requiresGroupBoundary(prompt) &&
-    enabledBoundaries.groupChallenges !== true
+    enabled.groupChallenges !== true
   ) {
     return false;
   }
 
   if (
     requiresCoupleBoundary(prompt) &&
-    enabledBoundaries.coupleChallenges !== true
-  ) {
-    return false;
-  }
-
-  if (
-    isIntimatePrompt(prompt) &&
-    requirements.partnerRequired === true &&
-    enabledBoundaries.coupleChallenges !== true
+    enabled.coupleChallenges !== true
   ) {
     return false;
   }
@@ -136,67 +136,66 @@ export function areBoundariesSatisfied(prompt, context) {
 }
 
 export function isPartnerEligible(player, context) {
-  if (!isValidPlayer(player) || !player.partnerId) {
+  const normalized = normalizeContext(context);
+
+  if (!player?.partnerId || !normalized) {
     return false;
   }
 
-  const partner = context.playerById.get(player.partnerId);
+  const partner = normalized.playersById.get(player.partnerId);
 
-  if (!partner || partner.id === player.id) {
-    return false;
-  }
-
-  return partner.partnerId === player.id;
+  return Boolean(
+    partner &&
+    partner.id !== player.id &&
+    partner.partnerId === player.id
+  );
 }
 
 export function getEligiblePartners(player, context) {
-  if (!isPartnerEligible(player, context)) {
+  const normalized = normalizeContext(context);
+
+  if (!normalized || !isPartnerEligible(player, normalized)) {
     return [];
   }
 
-  return [
-    context.playerById.get(player.partnerId)
-  ];
+  const partner = normalized.playersById.get(player.partnerId);
+
+  return partner ? [partner] : [];
 }
 
 export function getEligibleAdditionalParticipants(
+  player,
   prompt,
-  selectedPlayer,
   context
 ) {
-  if (!isPlayerAvailable(selectedPlayer, context)) {
+  const normalized = normalizeContext(context);
+
+  if (!normalized || !player || !prompt) {
     return [];
   }
 
-  const requirements = getRequirements(prompt);
-  const additional = getAdditionalRequirements(prompt);
+  const requirements = getAdditionalRequirements(prompt);
 
-  const candidates = context.players.filter(player =>
-    player.id !== selectedPlayer.id
-  );
+  if (requirements.maximum === 0) {
+    return [];
+  }
 
-  if (requirements.partnerRequired === true) {
-    const partners = getEligiblePartners(
-      selectedPlayer,
-      context
-    );
+  const activePartnerId = player.partnerId;
 
-    if (partners.length === 0) {
-      return [];
+  return normalized.presentPlayers.filter(candidate => {
+    if (candidate.id === player.id) {
+      return false;
     }
 
-    return partners;
-  }
+    if (
+      !requirements.allowAssignedPartners &&
+      candidate.id === activePartnerId
+    ) {
+      return false;
+    }
 
-  if (!additional.allowAssignedPartners) {
-    return candidates.filter(player => {
-      const partner = context.playerById.get(player.partnerId);
-
-      return !partner || partner.id === selectedPlayer.id;
-    });
-  }
-
-  return candidates;
+    return true;
+  });
 }
 
 export function isPromptEligibleForPlayer(
@@ -204,42 +203,37 @@ export function isPromptEligibleForPlayer(
   player,
   context
 ) {
-  if (!prompt?.id || !isValidPlayer(player)) {
+  const normalized = normalizeContext(context);
+
+  if (!normalized || !prompt || !isPlayerAvailable(player, normalized)) {
     return false;
   }
 
-  if (!isPlayerAvailable(player, context)) {
-    return false;
-  }
-
-  if (!areBoundariesSatisfied(prompt, context)) {
+  if (!areBoundariesSatisfied(prompt, normalized)) {
     return false;
   }
 
   const requirements = getRequirements(prompt);
-  const additional = getAdditionalRequirements(prompt);
-
-  if (requirements.partnerRequired === true) {
-    if (!isPartnerEligible(player, context)) {
-      return false;
-    }
-  }
-
-  const candidates = getEligibleAdditionalParticipants(
-    prompt,
-    player,
-    context
-  );
-
-  if (candidates.length < additional.minimum) {
-    return false;
-  }
 
   if (
-    requirements.partnerRequired === true &&
-    candidates.length === 0
+    requirements.partnerRequired &&
+    !isPartnerEligible(player, normalized)
   ) {
     return false;
+  }
+
+  const additional = getAdditionalRequirements(prompt);
+
+  if (additional.maximum > 0) {
+    const candidates = getEligibleAdditionalParticipants(
+      player,
+      prompt,
+      normalized
+    );
+
+    if (candidates.length < additional.minimum) {
+      return false;
+    }
   }
 
   return true;
@@ -249,22 +243,37 @@ export function getEligiblePlayersForPrompt(
   prompt,
   context
 ) {
-  return context.players.filter(player =>
-    isPromptEligibleForPlayer(prompt, player, context)
-  );
-}
+  const normalized = normalizeContext(context);
 
-export function getEligiblePromptsForPlayer(
-  prompts,
-  player,
-  context
-) {
-  if (!Array.isArray(prompts)) {
+  if (!normalized || !prompt) {
     return [];
   }
 
-  return prompts.filter(prompt =>
-    isPromptEligibleForPlayer(prompt, player, context)
+  return normalized.presentPlayers.filter(player =>
+    isPromptEligibleForPlayer(prompt, player, normalized)
+  );
+}
+
+export async function getEligiblePromptsForPlayer(
+  playerId,
+  type,
+  context
+) {
+  const normalized = normalizeContext(context) ||
+    await getEligibilityContext();
+
+  const player = normalized.playersById.get(playerId);
+
+  if (!player) {
+    return [];
+  }
+
+  const deck = Array.isArray(type)
+    ? type
+    : await getPromptDeck(type);
+
+  return deck.filter(prompt =>
+    isPromptEligibleForPlayer(prompt, player, normalized)
   );
 }
 
@@ -273,11 +282,12 @@ export function getParticipantRequirements(prompt) {
   const additional = getAdditionalRequirements(prompt);
 
   return {
-    partnerRequired: requirements.partnerRequired === true,
-    boundaries: Array.isArray(requirements.boundaries)
-      ? [...requirements.boundaries]
-      : [],
-    additionalParticipants: additional,
-    privacy: requirements.privacy || "group"
+    partnerRequired: Boolean(requirements.partnerRequired),
+    minimum: additional.minimum,
+    maximum: additional.maximum,
+    selection: additional.selection,
+    allowAssignedPartners: additional.allowAssignedPartners,
+    privacy: requirements.privacy || "group",
+    boundaries: [...(requirements.boundaries || [])]
   };
 }
