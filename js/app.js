@@ -53,10 +53,12 @@ const state = {
   updateWaiting: false,
   updateActivating: false,
   actionBusy: false,
+  endGameBusy: false,
   spinTimer: null,
   nextTurnTimer: null
 };
 
+let activeActionCount = 0;
 let serviceWorkerRegistration = null;
 let controllerChangeHandler = null;
 let visibilityChangeHandler = null;
@@ -111,10 +113,13 @@ async function refreshPlayerRoster() {
   const players = await getPlayers();
   const roster = document.querySelector("[data-player-roster]");
   const count = document.querySelector("[data-player-count]");
-  const startButton = document.querySelector('[data-action="start-game"]');
+  const startButton = document.querySelector(
+    '[data-action="start-game"]'
+  );
 
   if (count) {
-    count.textContent = `${players.length} player${players.length === 1 ? "" : "s"}`;
+    count.textContent =
+      `${players.length} player${players.length === 1 ? "" : "s"}`;
   }
 
   if (roster) {
@@ -291,6 +296,12 @@ function showSelectedPlayer(player, turn, spin = false) {
 
   state.spinTimer = window.setTimeout(() => {
     state.spinTimer = null;
+
+    if (state.endGameBusy) {
+      setBottleSpinning(false);
+      return;
+    }
+
     setBottleSpinning(false);
     renderPlayerReveal(player);
     renderChallengeTypeSelection();
@@ -305,7 +316,11 @@ function showPresentedChallenge(result) {
   clearTimers();
   renderPlayerReveal(result.player);
   renderTurnIndicator(result.turn.turnNumber, result.player.name);
-  renderChallenge(result.prompt, result.player, result.participants || []);
+  renderChallenge(
+    result.prompt,
+    result.player,
+    result.participants || []
+  );
   setGameStatus("");
 }
 
@@ -336,6 +351,10 @@ async function presentSelectedPrompt(prompt) {
 }
 
 async function startNextTurn() {
+  if (state.endGameBusy) {
+    throw new Error("The game is being ended.");
+  }
+
   const session = await getActiveSession();
 
   if (!session) {
@@ -343,6 +362,8 @@ async function startNextTurn() {
   }
 
   const result = await beginNextTurn();
+
+  if (state.endGameBusy) return;
 
   state.activeSessionExists = true;
   setResumeAvailable(true);
@@ -422,6 +443,7 @@ async function startGame() {
     state.activeSessionExists = true;
     setResumeAvailable(true);
     await refreshPlayerRoster();
+
     updateSetupStatus(
       "An unfinished game exists. Resume it or end it before starting a new game."
     );
@@ -463,12 +485,18 @@ async function addPlayer() {
   }
 
   await refreshPlayerRoster();
-  updateSetupStatus("Player added.");
+  updateSetupStatus(
+    state.activeSessionExists
+      ? "Player added. They can be selected in a future turn."
+      : "Player added."
+  );
 }
 
 async function deletePlayer(details) {
   if (state.activeSessionExists) {
-    updateSetupStatus("Players cannot be removed during an active game.");
+    updateSetupStatus(
+      "Players cannot be removed during an active game."
+    );
     return;
   }
 
@@ -516,7 +544,9 @@ async function finishTurn(result) {
   await finishCurrentTurn(result);
 
   setGameStatus(
-    result === "pass" ? "Challenge passed." : "Challenge completed."
+    result === "pass"
+      ? "Challenge passed."
+      : "Challenge completed."
   );
 
   if (state.nextTurnTimer) {
@@ -526,51 +556,82 @@ async function finishTurn(result) {
   state.nextTurnTimer = window.setTimeout(async () => {
     state.nextTurnTimer = null;
 
-    if (state.currentScreen !== "gameplay") return;
+    if (
+      state.currentScreen !== "gameplay" ||
+      state.endGameBusy
+    ) {
+      return;
+    }
 
     try {
       await startNextTurn();
     } catch (error) {
       console.error("Unable to start the next turn:", error);
-      setGameStatus(error.message || "Unable to start the next turn.");
+      setGameStatus(
+        error.message || "Unable to start the next turn."
+      );
     }
   }, 1500);
 }
 
 async function endGame() {
-  const existing = await getActiveSession();
+  if (state.endGameBusy) return false;
 
-  if (!existing) {
-    state.activeSessionExists = false;
-    setResumeAvailable(false);
-    updateSetupSessionControls();
-    updateSetupStatus("There is no active game to end.");
-    return false;
-  }
-
+  // Ask first, so the user gets an immediate response to the click.
   const confirmed = window.confirm(
     "End this game? Your current session will be saved as your latest replay."
   );
 
   if (!confirmed) return false;
 
+  state.endGameBusy = true;
+  setGameStatus("Saving your game and preparing the replay...");
+
   clearTimers();
-  hidePauseMenu();
 
-  await finishActiveSession();
+  try {
+    const existing = await getActiveSession();
 
-  state.activeSessionExists = false;
-  setResumeAvailable(false);
-  updateSetupSessionControls();
+    if (!existing) {
+      state.activeSessionExists = false;
+      setResumeAvailable(false);
+      updateSetupSessionControls();
 
-  navigate("setup");
-  await refreshPlayerRoster();
+      navigate("setup");
+      await refreshPlayerRoster();
 
-  updateSetupStatus(
-    "Game ended. Your replay has been saved. You can now start a new game."
-  );
+      updateSetupStatus("There is no active game to end.");
+      return false;
+    }
 
-  return true;
+    await finishActiveSession();
+
+    // Do not tell the user the game ended until storage confirms it.
+    const remainingSession = await getActiveSession();
+
+    if (remainingSession) {
+      throw new Error(
+        "The game could not be ended. The active session is still saved."
+      );
+    }
+
+    state.activeSessionExists = false;
+    setResumeAvailable(false);
+    updateSetupSessionControls();
+
+    hidePauseMenu();
+    navigate("setup");
+
+    await refreshPlayerRoster();
+
+    updateSetupStatus(
+      "Game ended. Your replay has been saved. You can now start a new game."
+    );
+
+    return true;
+  } finally {
+    state.endGameBusy = false;
+  }
 }
 
 async function dispatchAction(action, details) {
@@ -580,6 +641,7 @@ async function dispatchAction(action, details) {
         setResumeAvailable(true);
         navigate("setup");
         await refreshPlayerRoster();
+
         updateSetupStatus(
           "You have an unfinished game. Resume it or end it before starting a new one."
         );
@@ -666,7 +728,9 @@ async function dispatchAction(action, details) {
       break;
 
     case "boundaries":
-      setGameStatus("Challenge boundaries will be added in a later setup update.");
+      setGameStatus(
+        "Challenge boundaries will be added in a later setup update."
+      );
       break;
 
     default:
@@ -676,8 +740,16 @@ async function dispatchAction(action, details) {
 }
 
 function handleAction(action, details = {}) {
-  if (state.actionBusy) return;
+  // End Game is allowed to interrupt a pending action.
+  if (activeActionCount > 0 && action !== "end-game") {
+    return;
+  }
 
+  if (action === "end-game" && state.endGameBusy) {
+    return;
+  }
+
+  activeActionCount += 1;
   state.actionBusy = true;
 
   void dispatchAction(action, details)
@@ -693,7 +765,8 @@ function handleAction(action, details = {}) {
       }
     })
     .finally(() => {
-      state.actionBusy = false;
+      activeActionCount = Math.max(0, activeActionCount - 1);
+      state.actionBusy = activeActionCount > 0;
     });
 }
 
