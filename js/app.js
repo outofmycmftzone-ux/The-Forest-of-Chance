@@ -29,7 +29,8 @@ import {
 
 import {
   getActiveSession,
-  startNewGame
+  startNewGame,
+  finishActiveSession
 } from "./session.js";
 
 import {
@@ -67,6 +68,24 @@ function updateStatus(message) {
 function updateSetupStatus(message) {
   const element = document.querySelector("[data-setup-status]");
   if (element) element.textContent = message || "";
+}
+
+function updateSetupSessionControls() {
+  const resumeButton = document.querySelector(
+    "[data-setup-resume-button]"
+  );
+
+  const endButton = document.querySelector(
+    "[data-setup-end-game-button]"
+  );
+
+  if (resumeButton) {
+    resumeButton.hidden = !state.activeSessionExists;
+  }
+
+  if (endButton) {
+    endButton.hidden = !state.activeSessionExists;
+  }
 }
 
 function navigate(screen) {
@@ -133,6 +152,8 @@ async function refreshPlayerRoster() {
       players.filter(player => player.isPresent).length === 0 ||
       state.activeSessionExists;
   }
+
+  updateSetupSessionControls();
 
   return players;
 }
@@ -231,6 +252,7 @@ async function checkSavedGame() {
 
     state.activeSessionExists = Boolean(session);
     setResumeAvailable(state.activeSessionExists);
+    updateSetupSessionControls();
 
     if (session) {
       updateStatus("An unfinished game is saved.");
@@ -253,7 +275,8 @@ function showSelectedPlayer(player, turn, spin = false) {
 
   clearPlayerReveal();
   clearChallengeDisplay();
-  renderTurnIndicator(turn.turnNumber, player.name);
+
+  renderTurnIndicator(turn.turnNumber);
   renderTurnPhase("player-selected");
   setGameStatus("");
 
@@ -323,6 +346,7 @@ async function startNextTurn() {
 
   state.activeSessionExists = true;
   setResumeAvailable(true);
+  updateSetupSessionControls();
 
   showSelectedPlayer(result.player, result.turn, true);
 }
@@ -333,6 +357,7 @@ async function restoreCurrentGame() {
   if (!session) {
     state.activeSessionExists = false;
     setResumeAvailable(false);
+    updateSetupSessionControls();
     navigate("home");
     updateStatus("There is no unfinished game to resume.");
     return false;
@@ -340,6 +365,7 @@ async function restoreCurrentGame() {
 
   state.activeSessionExists = true;
   setResumeAvailable(true);
+  updateSetupSessionControls();
   navigate("gameplay");
 
   const turn = session.currentTurn;
@@ -393,10 +419,12 @@ async function startGame() {
   const existing = await getActiveSession();
 
   if (existing) {
-    updateSetupStatus("An unfinished game already exists. Resume it from the entrance.");
     state.activeSessionExists = true;
     setResumeAvailable(true);
     await refreshPlayerRoster();
+    updateSetupStatus(
+      "An unfinished game exists. Resume it or end it before starting a new game."
+    );
     return;
   }
 
@@ -411,6 +439,7 @@ async function startGame() {
 
   state.activeSessionExists = true;
   setResumeAvailable(true);
+  updateSetupSessionControls();
   navigate("gameplay");
 
   await startNextTurn();
@@ -443,7 +472,9 @@ async function deletePlayer(details) {
     return;
   }
 
-  const playerId = details.control?.dataset.playerId;
+  const playerId =
+    details.playerId ||
+    details.control?.dataset.playerId;
 
   if (!playerId) return;
 
@@ -506,13 +537,52 @@ async function finishTurn(result) {
   }, 1500);
 }
 
+async function endGame() {
+  const existing = await getActiveSession();
+
+  if (!existing) {
+    state.activeSessionExists = false;
+    setResumeAvailable(false);
+    updateSetupSessionControls();
+    updateSetupStatus("There is no active game to end.");
+    return false;
+  }
+
+  const confirmed = window.confirm(
+    "End this game? Your current session will be saved as your latest replay."
+  );
+
+  if (!confirmed) return false;
+
+  clearTimers();
+  hidePauseMenu();
+
+  await finishActiveSession();
+
+  state.activeSessionExists = false;
+  setResumeAvailable(false);
+  updateSetupSessionControls();
+
+  navigate("setup");
+  await refreshPlayerRoster();
+
+  updateSetupStatus(
+    "Game ended. Your replay has been saved. You can now start a new game."
+  );
+
+  return true;
+}
+
 async function dispatchAction(action, details) {
   switch (action) {
     case "new-game": {
       if (await hasUnfinishedGame()) {
-        updateStatus("Resume your unfinished game before starting another.");
         setResumeAvailable(true);
-        navigate("home");
+        navigate("setup");
+        await refreshPlayerRoster();
+        updateSetupStatus(
+          "You have an unfinished game. Resume it or end it before starting a new one."
+        );
         return;
       }
 
@@ -551,6 +621,7 @@ async function dispatchAction(action, details) {
       break;
 
     case "resume-game":
+      hidePauseMenu();
       await restoreCurrentGame();
       break;
 
@@ -568,6 +639,10 @@ async function dispatchAction(action, details) {
       clearTimers();
       navigate("home");
       await checkSavedGame();
+      break;
+
+    case "end-game":
+      await endGame();
       break;
 
     case "truth":
