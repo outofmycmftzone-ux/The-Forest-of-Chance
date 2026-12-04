@@ -8,13 +8,16 @@ import {
   getEligibilityContext,
   getEligiblePromptsForPlayer,
   getEligibleAdditionalParticipants,
-  getParticipantRequirements
+  getEligiblePlayersForPrompt,
+  getParticipantRequirements,
+  getEligiblePartners
 } from "./eligibility.js";
 
 import {
   selectRandomPlayer,
   selectRandomItem,
-  selectRandomParticipants
+  selectRandomParticipants,
+  selectWeightedItem
 } from "./selection.js";
 
 import {
@@ -29,36 +32,81 @@ import {
   completeTurn
 } from "./cooldowns.js";
 
-function validateChallengeType(type) {
+function normalizeType(type) {
   if (!["truth", "dare"].includes(type)) {
     throw new Error("Choose either Truth or Dare.");
   }
+
+  return type;
 }
 
-function getCompletedTurns(session) {
-  return Number.isInteger(session.completedTurns)
-    ? session.completedTurns
-    : (session.history || []).length;
+function getTurnParticipants(turn) {
+  return Array.isArray(turn?.participantIds)
+    ? [...new Set(turn.participantIds)]
+    : [];
 }
 
-async function getEligibleDecks(player, context) {
+function calculatePromptWeights(prompts) {
+  const officialCounts = new Map();
+
+  for (const prompt of prompts) {
+    if (!prompt.isCustom && prompt.packId) {
+      officialCounts.set(
+        prompt.packId,
+        (officialCounts.get(prompt.packId) || 0) + 1
+      );
+    }
+  }
+
+  return prompts.map(prompt => ({
+    ...prompt,
+    selectionWeight: prompt.isCustom
+      ? 1
+      : 1 / (officialCounts.get(prompt.packId) || 1)
+  }));
+}
+
+async function getEligibleDecks(playerId, context) {
   const [truths, dares] = await Promise.all([
-    getPromptDeck("truth"),
-    getPromptDeck("dare")
+    getEligiblePromptsForPlayer(playerId, "truth", context),
+    getEligiblePromptsForPlayer(playerId, "dare", context)
   ]);
 
   return {
-    truth: getEligiblePromptsForPlayer(
-      truths,
-      player,
-      context
-    ),
-    dare: getEligiblePromptsForPlayer(
-      dares,
-      player,
-      context
-    )
+    truth: truths,
+    dare: dares,
+    combined: [...truths, ...dares]
   };
+}
+
+async function getPlayerForTurn(turn, context) {
+  if (!turn?.playerId) {
+    throw new Error("The current turn has no selected player.");
+  }
+
+  const player = context.playersById.get(turn.playerId);
+
+  if (!player) {
+    throw new Error("The selected player is no longer present.");
+  }
+
+  return player;
+}
+
+async function getPromptForTurn(turn) {
+  if (!turn?.promptId || !turn?.type) {
+    throw new Error("The current turn has no selected prompt.");
+  }
+
+  const deck = await getPromptDeck(turn.type);
+
+  const prompt = deck.find(item => item.id === turn.promptId);
+
+  if (!prompt) {
+    throw new Error("The selected prompt could not be found.");
+  }
+
+  return prompt;
 }
 
 export async function beginNextTurn() {
@@ -69,68 +117,62 @@ export async function beginNextTurn() {
   }
 
   if (session.currentTurn && !session.currentTurn.completed) {
-    throw new Error("The current turn must be finished first.");
+    throw new Error("The current turn must be completed first.");
   }
 
   const context = await getEligibilityContext();
 
-  if (context.players.length === 0) {
+  if (context.presentPlayers.length === 0) {
     throw new Error("There are no present players.");
   }
 
   const eligiblePlayers = [];
 
-  for (const player of context.players) {
-    const decks = await getEligibleDecks(player, context);
+  for (const player of context.presentPlayers) {
+    const decks = await getEligibleDecks(player.id, context);
 
-    if (decks.truth.length || decks.dare.length) {
+    if (decks.combined.length > 0) {
       eligiblePlayers.push(player);
     }
   }
 
   if (eligiblePlayers.length === 0) {
-    throw new Error("No players currently have eligible prompts.");
+    throw new Error("No present players have eligible prompts.");
   }
 
-  const completedTurns = getCompletedTurns(session);
-
-  const selectedPlayer = selectRandomPlayer(
+  const player = selectRandomPlayer(
     eligiblePlayers,
     session.playerCooldowns || {},
-    completedTurns
+    session.completedTurns || 0
   );
 
-  if (!selectedPlayer) {
-    throw new Error("A player could not be selected.");
-  }
+  const turnNumber = (session.completedTurns || 0) + 1;
 
-  const updatedSession = {
-    ...session,
-    currentTurn: {
-      turnNumber: completedTurns + 1,
-      playerId: selectedPlayer.id,
-      phase: "player-selected",
-      type: null,
-      promptId: null,
-      promptPresented: false,
-      visiblePlayerIds: [],
-      participantIds: [],
-      completed: false,
-      result: null
-    },
-    updatedAt: Date.now()
+  session.currentTurn = {
+    id: `turn_${turnNumber}_${Date.now()}`,
+    turnNumber,
+    playerId: player.id,
+    phase: "player-selected",
+    type: null,
+    promptId: null,
+    promptPresented: false,
+    visiblePlayerIds: [],
+    participantIds: [],
+    completed: false,
+    result: null,
+    createdAt: Date.now()
   };
 
-  await saveActiveSession(updatedSession);
+  await saveActiveSession(session);
 
   return {
-    player: selectedPlayer,
-    turn: updatedSession.currentTurn
+    player,
+    turn: session.currentTurn
   };
 }
 
 export async function chooseChallengeType(type) {
-  validateChallengeType(type);
+  normalizeType(type);
 
   const session = await getActiveSession();
 
@@ -138,40 +180,35 @@ export async function chooseChallengeType(type) {
     throw new Error("There is no active turn.");
   }
 
-  if (session.currentTurn.phase !== "player-selected") {
-    throw new Error("The challenge type cannot be changed now.");
+  const turn = session.currentTurn;
+
+  if (turn.phase !== "player-selected") {
+    throw new Error("The challenge type has already been chosen.");
   }
 
   const context = await getEligibilityContext();
-  const player = context.playerById.get(
-    session.currentTurn.playerId
-  );
+  const player = await getPlayerForTurn(turn, context);
+  const decks = await getEligibleDecks(player.id, context);
 
-  if (!player) {
-    throw new Error("The selected player is no longer available.");
+  if (decks.combined.length === 0) {
+    throw new Error("There are no eligible prompts for this player.");
   }
 
-  const decks = await getEligibleDecks(player, context);
+  const unseenCombined = await getPromptsOutsidePersonalHistory(
+    decks.combined,
+    player.id
+  );
+
+  if (unseenCombined.length === 0) {
+    await resetPersonalPromptHistory(player.id);
+  }
+
   const selectedDeck = decks[type];
-  const allEligiblePrompts = [
-    ...decks.truth,
-    ...decks.dare
-  ];
 
   if (selectedDeck.length === 0) {
     throw new Error(
-      `There are no eligible ${type} prompts for this player.`
+      `There are no eligible ${type} prompts. Choose the other challenge type.`
     );
-  }
-
-  const unseenPrompts =
-    await getPromptsOutsidePersonalHistory(
-      allEligiblePrompts,
-      player.id
-    );
-
-  if (unseenPrompts.length === 0) {
-    await resetPersonalPromptHistory(player.id);
   }
 
   const pool = await getPromptSelectionPool(
@@ -179,37 +216,29 @@ export async function chooseChallengeType(type) {
     player.id
   );
 
-  if (pool.personalHistoryResetRequired) {
+  if (pool.length === 0) {
     throw new Error(
       `No unused ${type} prompts remain. Choose the other challenge type.`
     );
   }
 
-  const prompt = selectRandomItem(pool.prompts);
+  const weightedPool = calculatePromptWeights(pool);
+  const prompt = selectWeightedItem(weightedPool);
 
-  if (!prompt) {
-    throw new Error("No suitable prompt could be selected.");
-  }
+  turn.type = type;
+  turn.promptId = prompt.id;
+  turn.phase = "prompt-selected";
+  turn.participantIds = [];
+  turn.visiblePlayerIds = [];
+  turn.promptPresented = false;
+  turn.selectedAt = Date.now();
 
-  const updatedSession = {
-    ...session,
-    currentTurn: {
-      ...session.currentTurn,
-      type,
-      promptId: prompt.id,
-      phase: "prompt-selected",
-      promptPresented: false
-    },
-    updatedAt: Date.now()
-  };
-
-  await saveActiveSession(updatedSession);
+  await saveActiveSession(session);
 
   return {
-    type,
+    player,
     prompt,
-    turn: updatedSession.currentTurn,
-    usingCooldownFallback: pool.usingCooldownFallback
+    turn
   };
 }
 
@@ -218,164 +247,136 @@ export async function getParticipantOptions(prompt) {
     throw new Error("A valid prompt is required.");
   }
 
+  const context = await getEligibilityContext();
   const session = await getActiveSession();
 
-  if (!session?.currentTurn ||
-      session.currentTurn.promptId !== prompt.id) {
-    throw new Error("This is not the current prompt.");
+  if (!session?.currentTurn) {
+    throw new Error("There is no active turn.");
   }
 
-  const context = await getEligibilityContext();
-  const player = context.playerById.get(
-    session.currentTurn.playerId
-  );
-
-  if (!player) {
-    throw new Error("The selected player is unavailable.");
-  }
-
-  const requirements = getParticipantRequirements(prompt);
-  const additional = requirements.additionalParticipants || {};
-
-  const candidates = getEligibleAdditionalParticipants(
-    prompt,
-    player,
+  const player = await getPlayerForTurn(
+    session.currentTurn,
     context
   );
 
-  const minimum = requirements.partnerRequired
-    ? Math.max(1, additional.minimum || 0)
-    : (additional.minimum || 0);
+  const requirements = getParticipantRequirements(prompt);
+  const partners = requirements.partnerRequired
+    ? getEligiblePartners(player, context)
+    : [];
 
-  const maximum = additional.maximum ?? candidates.length;
-
-  if (candidates.length < minimum) {
-    return {
-      eligible: false,
-      candidates: [],
-      minimum,
-      maximum,
-      selection: additional.selection || "none"
-    };
+  if (requirements.partnerRequired && partners.length === 0) {
+    throw new Error("This challenge requires the selected player's partner.");
   }
 
-  if (minimum === 0 && maximum === 0) {
-    return {
-      eligible: true,
-      candidates: [],
-      selectedParticipants: [],
-      minimum,
-      maximum,
-      selection: "none"
-    };
-  }
+  const candidates = getEligibleAdditionalParticipants(
+    player,
+    prompt,
+    context
+  );
 
-  if (additional.selection === "random") {
-    const selectedParticipants = selectRandomParticipants(
-      candidates,
-      minimum,
-      maximum
-    );
-
-    return {
-      eligible: true,
-      candidates,
-      selectedParticipants,
-      minimum,
-      maximum,
-      selection: "random"
-    };
+  if (candidates.length < requirements.minimum) {
+    throw new Error("There are not enough eligible additional participants.");
   }
 
   return {
-    eligible: true,
+    player,
+    partner: partners[0] || null,
     candidates,
-    selectedParticipants: null,
-    minimum,
-    maximum,
-    selection: additional.selection || "manual"
+    minimum: requirements.minimum,
+    maximum: requirements.maximum,
+    selection: requirements.selection,
+    partnerRequired: requirements.partnerRequired
   };
 }
 
 export async function confirmParticipants(participantIds = []) {
+  if (!Array.isArray(participantIds)) {
+    throw new Error("Participant selections must be a list.");
+  }
+
   const session = await getActiveSession();
 
-  if (!session?.currentTurn ||
-      session.currentTurn.phase !== "prompt-selected") {
-    throw new Error("There is no prompt awaiting participants.");
+  if (!session?.currentTurn) {
+    throw new Error("There is no active turn.");
   }
 
-  const context = await getEligibilityContext();
-  const player = context.playerById.get(
-    session.currentTurn.playerId
-  );
+  const turn = session.currentTurn;
 
-  if (!player) {
-    throw new Error("The selected player is unavailable.");
+  if (turn.phase !== "prompt-selected") {
+    throw new Error("Participants cannot be selected at this stage.");
   }
 
-  const promptDeck = await getPromptDeck(
-    session.currentTurn.type
-  );
-
-  const prompt = promptDeck.find(
-    item => item.id === session.currentTurn.promptId
-  );
-
-  if (!prompt) {
-    throw new Error("The selected prompt could not be loaded.");
-  }
-
+  const prompt = await getPromptForTurn(turn);
   const options = await getParticipantOptions(prompt);
 
-  if (!options.eligible) {
-    throw new Error("There are not enough eligible participants.");
+  const uniqueIds = [...new Set(participantIds)];
+
+  if (uniqueIds.length !== participantIds.length) {
+    throw new Error("A participant cannot be selected more than once.");
   }
 
-  let selectedIds = participantIds;
-
-  if (options.selection === "random") {
-    selectedIds = options.selectedParticipants.map(
-      participant => participant.id
-    );
+  if (uniqueIds.includes(options.player.id)) {
+    throw new Error("The selected player cannot be an additional participant.");
   }
 
-  const uniqueIds = [...new Set(selectedIds)];
+  if (options.partner && uniqueIds.includes(options.partner.id)) {
+    throw new Error("The assigned partner is already included automatically.");
+  }
 
-  if (uniqueIds.length !== selectedIds.length) {
-    throw new Error("A participant cannot be selected twice.");
+  const candidateIds = new Set(
+    options.candidates.map(candidate => candidate.id)
+  );
+
+  if (uniqueIds.some(id => !candidateIds.has(id))) {
+    throw new Error("One or more selected participants are not eligible.");
   }
 
   if (
     uniqueIds.length < options.minimum ||
     uniqueIds.length > options.maximum
   ) {
-    throw new Error("The participant count is outside the allowed limits.");
+    throw new Error(
+      `Select between ${options.minimum} and ${options.maximum} additional participants.`
+    );
   }
 
-  const eligibleIds = new Set(
-    options.candidates.map(participant => participant.id)
-  );
+  let selectedAdditional;
 
-  if (uniqueIds.some(id => !eligibleIds.has(id))) {
-    throw new Error("An ineligible participant was selected.");
+  if (options.selection === "random") {
+    if (uniqueIds.length > 0) {
+      throw new Error(
+        "Random participant selection must not include manual choices."
+      );
+    }
+
+    selectedAdditional = selectRandomParticipants(
+      options.candidates,
+      options.minimum,
+      options.maximum
+    );
+  } else {
+    selectedAdditional = uniqueIds.map(id =>
+      options.candidates.find(candidate => candidate.id === id)
+    );
   }
 
-  const updatedSession = {
-    ...session,
-    currentTurn: {
-      ...session.currentTurn,
-      participantIds: uniqueIds,
-      phase: "ready-to-present"
-    },
-    updatedAt: Date.now()
-  };
+  const allParticipants = [
+    ...(options.partner ? [options.partner] : []),
+    ...selectedAdditional
+  ];
 
-  await saveActiveSession(updatedSession);
+  turn.participantIds = [
+    ...new Set(allParticipants.map(player => player.id))
+  ];
+
+  turn.phase = "ready-to-present";
+  turn.participantsConfirmedAt = Date.now();
+
+  await saveActiveSession(session);
 
   return {
-    participantIds: uniqueIds,
-    turn: updatedSession.currentTurn
+    participants: allParticipants,
+    turn
   };
 }
 
@@ -384,63 +385,106 @@ export async function presentChallenge(
   visiblePlayerIds = []
 ) {
   if (!prompt?.id) {
-    throw new Error("A valid prompt is required.");
+    throw new Error("A valid challenge is required.");
   }
 
-  const session = await getActiveSession();
-
-  if (!session?.currentTurn ||
-      session.currentTurn.promptId !== prompt.id) {
-    throw new Error("This is not the current challenge.");
+  if (!Array.isArray(visiblePlayerIds)) {
+    throw new Error("Visible player IDs must be a list.");
   }
 
-  if (
-    !["prompt-selected", "ready-to-present"].includes(
-      session.currentTurn.phase
-    )
-  ) {
-    throw new Error("The challenge cannot be presented now.");
-  }
-
-  const requiredViewers = [
-    session.currentTurn.playerId,
-    ...(session.currentTurn.participantIds || [])
-  ];
-
-  const viewers = [
-    ...new Set([
-      ...requiredViewers,
-      ...visiblePlayerIds
-    ])
-  ];
-
-  const updated = await recordChallengePresented(
-    prompt,
-    viewers
-  );
-
-  return updated.currentTurn;
-}
-
-export async function finishCurrentTurn(result = "complete") {
   const session = await getActiveSession();
 
   if (!session?.currentTurn) {
     throw new Error("There is no active turn.");
   }
 
-  return completeTurn(
-    session.currentTurn.playerId,
-    result
+  const turn = session.currentTurn;
+
+  if (
+    !["prompt-selected", "ready-to-present"].includes(turn.phase)
+  ) {
+    throw new Error("The challenge cannot be presented at this stage.");
+  }
+
+  if (turn.promptId !== prompt.id) {
+    throw new Error("The challenge does not match the selected prompt.");
+  }
+
+  const requirements = getParticipantRequirements(prompt);
+
+  if (
+    requirements.partnerRequired ||
+    requirements.minimum > 0 ||
+    requirements.maximum > 0
+  ) {
+    if (turn.phase !== "ready-to-present") {
+      throw new Error("Participants must be confirmed first.");
+    }
+  }
+
+  const context = await getEligibilityContext();
+  const player = await getPlayerForTurn(turn, context);
+
+  const participantIds = getTurnParticipants(turn);
+
+  const requiredVisibleIds = [
+    player.id,
+    ...participantIds
+  ];
+
+  const allVisibleIds = [
+    ...new Set([
+      ...requiredVisibleIds,
+      ...visiblePlayerIds
+    ])
+  ];
+
+  const eligiblePlayers = new Map(
+    context.presentPlayers.map(person => [person.id, person])
   );
+
+  if (allVisibleIds.some(id => !eligiblePlayers.has(id))) {
+    throw new Error("A player who is no longer present cannot see this challenge.");
+  }
+
+  const result = await recordChallengePresented(
+    prompt,
+    allVisibleIds
+  );
+
+  return {
+    prompt,
+    player,
+    participants: participantIds.map(id => eligiblePlayers.get(id)),
+    visiblePlayerIds: allVisibleIds,
+    turn: result.currentTurn
+  };
+}
+
+export async function finishCurrentTurn(result = "complete") {
+  if (!["complete", "pass"].includes(result)) {
+    throw new Error("Choose complete or pass.");
+  }
+
+  return completeTurn(result);
 }
 
 export async function getCurrentTurn() {
   const session = await getActiveSession();
 
-  if (!session) return null;
+  if (!session?.currentTurn) {
+    return null;
+  }
 
-  return session.currentTurn || null;
+  const context = await getEligibilityContext();
+  const player = context.playersById.get(
+    session.currentTurn.playerId
+  );
+
+  return {
+    turn: session.currentTurn,
+    player: player || null
+  };
 }
 
 export async function getTurnStatus() {
@@ -449,13 +493,20 @@ export async function getTurnStatus() {
   if (!session) {
     return {
       active: false,
-      turn: null
+      completedTurns: 0,
+      currentTurn: null
     };
   }
 
   return {
     active: true,
-    completedTurns: getCompletedTurns(session),
-    turn: session.currentTurn || null
+    completedTurns: session.completedTurns || 0,
+    currentTurn: session.currentTurn || null
   };
+}
+
+export async function getEligiblePlayerCountForPrompt(prompt) {
+  const context = await getEligibilityContext();
+
+  return getEligiblePlayersForPrompt(prompt, context).length;
 }
