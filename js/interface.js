@@ -475,6 +475,36 @@ export function hidePauseMenu() {
   return true;
 }
 
+export function showEndGameConfirmation() {
+  const modal = getElement("[data-end-game-confirmation]");
+
+  if (!modal) return false;
+
+  state.lastFocusedElement = document.activeElement;
+  modal.hidden = false;
+
+  const cancelButton = getElement('[data-action="cancel-end-game"]', modal);
+  cancelButton?.focus();
+
+  return true;
+}
+
+export function hideEndGameConfirmation() {
+  const modal = getElement("[data-end-game-confirmation]");
+
+  if (!modal) return false;
+
+  modal.hidden = true;
+
+  if (state.lastFocusedElement?.isConnected) {
+    state.lastFocusedElement.focus();
+  }
+
+  state.lastFocusedElement = null;
+
+  return true;
+}
+
 export function setActionHandler(handler) {
   if (handler !== null && typeof handler !== "function") {
     throw new Error("Action handler must be a function.");

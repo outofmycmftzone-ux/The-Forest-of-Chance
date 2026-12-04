@@ -127,27 +127,25 @@ export function selectRandomPlayer(
     completedTurns
   );
 
-  if (available.length > 0) {
-    return selectRandomItem(available);
-  }
+  // Respect cooldowns first, then favor players who have gone longest
+  // without a turn. Randomize only among equally recent candidates.
+  const pool = available.length > 0 ? available : players;
 
-  const oldestTurn = Math.min(
-    ...players.map(player => {
-      const value = Number(
-        playerCooldowns[player.id]?.lastSelectedTurn
-      );
-
-      return Number.isFinite(value) ? value : -1;
-    })
-  );
-
-  const oldestPlayers = players.filter(player => {
+  const lastSelectedTurn = player => {
     const value = Number(
       playerCooldowns[player.id]?.lastSelectedTurn
     );
 
-    return (Number.isFinite(value) ? value : -1) === oldestTurn;
-  });
+    return Number.isFinite(value) ? value : -1;
+  };
+
+  const oldestTurn = Math.min(
+    ...pool.map(lastSelectedTurn)
+  );
+
+  const oldestPlayers = pool.filter(
+    player => lastSelectedTurn(player) === oldestTurn
+  );
 
   return selectRandomItem(oldestPlayers);
 }

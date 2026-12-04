@@ -17,7 +17,9 @@ import {
   renderChallenge,
   clearChallengeDisplay,
   setBottleSpinning,
-  setGameStatus
+  setGameStatus,
+  showEndGameConfirmation,
+  hideEndGameConfirmation
 } from "./interface.js";
 
 import {
@@ -577,16 +579,9 @@ async function finishTurn(result) {
 async function endGame() {
   if (state.endGameBusy) return false;
 
-  // Ask first, so the user gets an immediate response to the click.
-  const confirmed = window.confirm(
-    "End this game? Your current session will be saved as your latest replay."
-  );
-
-  if (!confirmed) return false;
-
   state.endGameBusy = true;
+  hideEndGameConfirmation();
   setGameStatus("Saving your game and preparing the replay...");
-
   clearTimers();
 
   try {
@@ -606,7 +601,6 @@ async function endGame() {
 
     await finishActiveSession();
 
-    // Do not tell the user the game ended until storage confirms it.
     const remainingSession = await getActiveSession();
 
     if (remainingSession) {
@@ -704,7 +698,15 @@ async function dispatchAction(action, details) {
       break;
 
     case "end-game":
+      showEndGameConfirmation();
+      break;
+
+    case "confirm-end-game":
       await endGame();
+      break;
+
+    case "cancel-end-game":
+      hideEndGameConfirmation();
       break;
 
     case "truth":
