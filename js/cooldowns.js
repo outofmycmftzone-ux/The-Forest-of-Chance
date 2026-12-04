@@ -21,21 +21,16 @@ function ensureSessionData(session) {
   session.personalPromptHistory ||= {};
   session.history ||= [];
   session.completedTurns ||= 0;
-
   return session;
 }
 
 function getUnseenPrompts(prompts, playerId, session) {
-  const seen = new Set(
-    session.personalPromptHistory[playerId] || []
-  );
-
+  const seen = new Set(session.personalPromptHistory[playerId] || []);
   return prompts.filter(prompt => !seen.has(prompt.id));
 }
 
 export async function getCompletedTurns() {
   const session = await getActiveSession();
-
   return session?.completedTurns || 0;
 }
 
@@ -59,10 +54,7 @@ export async function getCooldownState() {
   };
 }
 
-export async function recordChallengePresented(
-  prompt,
-  visiblePlayerIds = []
-) {
+export async function recordChallengePresented(prompt, visiblePlayerIds = []) {
   if (!prompt?.id) {
     throw new Error("A valid prompt is required.");
   }
@@ -94,12 +86,11 @@ export async function recordChallengePresented(
   session.promptCooldowns[prompt.id] = {
     presentedAtCompletedTurn: session.completedTurns,
     expiresAtCompletedTurn:
-      session.completedTurns + PROMPT_COOLDOWN_TURNS
+      session.completedTurns + PROMPT_COOLDOWN_TURNS + 1
   };
 
   for (const playerId of playerIds) {
-    const history =
-      session.personalPromptHistory[playerId] || [];
+    const history = session.personalPromptHistory[playerId] || [];
 
     if (!history.includes(prompt.id)) {
       session.personalPromptHistory[playerId] = [
@@ -115,20 +106,14 @@ export async function recordChallengePresented(
   turn.presentedAt = Date.now();
 
   await saveActiveSession(session);
-
   return session;
 }
 
 export async function getPromptsOutsideGlobalCooldown(prompts) {
-  if (!Array.isArray(prompts)) {
-    return [];
-  }
+  if (!Array.isArray(prompts)) return [];
 
   const session = await getActiveSession();
-
-  if (!session) {
-    return prompts;
-  }
+  if (!session) return prompts;
 
   const completedTurns = session.completedTurns || 0;
   const cooldowns = session.promptCooldowns || {};
@@ -144,31 +129,21 @@ export async function getPromptsOutsideGlobalCooldown(prompts) {
   });
 }
 
-export async function getPromptsOutsidePersonalHistory(
-  prompts,
-  playerId
-) {
-  if (!Array.isArray(prompts)) {
-    return [];
-  }
+export async function getPromptsOutsidePersonalHistory(prompts, playerId) {
+  if (!Array.isArray(prompts)) return [];
 
   if (!playerId) {
     throw new Error("A player ID is required.");
   }
 
   const session = await getActiveSession();
-
-  if (!session) {
-    return prompts;
-  }
+  if (!session) return prompts;
 
   return getUnseenPrompts(prompts, playerId, session);
 }
 
 export async function getAvailablePrompts(prompts, playerId) {
-  if (!Array.isArray(prompts)) {
-    return [];
-  }
+  if (!Array.isArray(prompts)) return [];
 
   const [unseen, outsideGlobalCooldown] = await Promise.all([
     getPromptsOutsidePersonalHistory(prompts, playerId),
@@ -179,21 +154,14 @@ export async function getAvailablePrompts(prompts, playerId) {
     outsideGlobalCooldown.map(prompt => prompt.id)
   );
 
-  return unseen.filter(prompt =>
-    globallyAvailableIds.has(prompt.id)
-  );
+  return unseen.filter(prompt => globallyAvailableIds.has(prompt.id));
 }
 
 export async function getPromptSelectionPool(prompts, playerId) {
-  if (!Array.isArray(prompts) || prompts.length === 0) {
-    return [];
-  }
+  if (!Array.isArray(prompts) || prompts.length === 0) return [];
 
   const session = await getActiveSession();
-
-  if (!session) {
-    return prompts;
-  }
+  if (!session) return prompts;
 
   const unseen = getUnseenPrompts(
     prompts,
@@ -201,9 +169,7 @@ export async function getPromptSelectionPool(prompts, playerId) {
     ensureSessionData(session)
   );
 
-  if (unseen.length === 0) {
-    return [];
-  }
+  if (unseen.length === 0) return [];
 
   const completedTurns = session.completedTurns || 0;
   const cooldowns = session.promptCooldowns || {};
@@ -217,17 +183,12 @@ export async function getPromptSelectionPool(prompts, playerId) {
     );
   });
 
-  if (available.length > 0) {
-    return available;
-  }
+  if (available.length > 0) return available;
 
   const earliestExpiry = Math.min(
     ...unseen.map(prompt => {
       const expiry = cooldowns[prompt.id]?.expiresAtCompletedTurn;
-
-      return Number.isFinite(expiry)
-        ? expiry
-        : completedTurns;
+      return Number.isFinite(expiry) ? expiry : completedTurns;
     })
   );
 
@@ -256,7 +217,6 @@ export async function resetPersonalPromptHistory(playerId) {
   session.personalPromptHistory[playerId] = [];
 
   await saveActiveSession(session);
-
   return session.personalPromptHistory[playerId];
 }
 
@@ -293,8 +253,7 @@ export async function completeTurn(result = "complete") {
 
   session.playerCooldowns[turn.playerId] = {
     lastSelectedTurn: completedTurns,
-    availableAgainAt:
-      completedTurns + PLAYER_COOLDOWN_TURNS
+    availableAgainAt: completedTurns + PLAYER_COOLDOWN_TURNS
   };
 
   turn.completed = true;
@@ -315,32 +274,21 @@ export async function completeTurn(result = "complete") {
   });
 
   await saveActiveSession(session);
-
   return session;
 }
 
 export async function getPlayerCooldownRemaining(playerId) {
-  if (!playerId) {
-    return 0;
-  }
+  if (!playerId) return 0;
 
   const session = await getActiveSession();
-
-  if (!session) {
-    return 0;
-  }
+  if (!session) return 0;
 
   const cooldown = session.playerCooldowns?.[playerId];
-
-  if (!cooldown) {
-    return 0;
-  }
+  if (!cooldown) return 0;
 
   const lastSelectedTurn = Number(cooldown.lastSelectedTurn);
 
-  if (!Number.isFinite(lastSelectedTurn)) {
-    return 0;
-  }
+  if (!Number.isFinite(lastSelectedTurn)) return 0;
 
   return Math.max(
     0,
