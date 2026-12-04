@@ -1,6 +1,6 @@
 
 const CACHE_PREFIX = "forest-of-chance-";
-const CACHE_NAME = `${CACHE_PREFIX}v5`;
+const CACHE_NAME = `${CACHE_PREFIX}v6`;
 
 const APP_FILES = [
   "./",
@@ -28,6 +28,7 @@ self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(cache => cache.addAll(APP_FILES))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -62,53 +63,40 @@ self.addEventListener("fetch", event => {
   const requestUrl = new URL(request.url);
   const scopeUrl = new URL(self.registration.scope);
 
-  if (
-    requestUrl.origin !== scopeUrl.origin ||
-    !requestUrl.href.startsWith(scopeUrl.href)
-  ) {
-    return;
-  }
+  const insideScope =
+    requestUrl.origin === scopeUrl.origin &&
+    requestUrl.pathname.startsWith(scopeUrl.pathname);
 
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then(response => {
-          if (response.ok) {
-            const copy = response.clone();
-
-            caches.open(CACHE_NAME)
-              .then(cache => cache.put("./", copy));
-          }
-
-          return response;
-        })
-        .catch(async () => {
-          return (
-            await caches.match(request) ||
-            await caches.match("./") ||
-            Response.error()
-          );
-        })
-    );
-
-    return;
-  }
+  if (!insideScope) return;
 
   event.respondWith(
-    caches.match(request)
-      .then(cached => {
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+
+      try {
+        const response = await fetch(request);
+
+        if (response.ok) {
+          await cache.put(request, response.clone());
+
+          if (request.mode === "navigate") {
+            await cache.put("./", response.clone());
+          }
+        }
+
+        return response;
+      } catch (error) {
+        const cached = await caches.match(request);
+
         if (cached) return cached;
 
-        return fetch(request).then(response => {
-          if (response.ok) {
-            const copy = response.clone();
+        if (request.mode === "navigate") {
+          const fallback = await caches.match("./");
+          if (fallback) return fallback;
+        }
 
-            caches.open(CACHE_NAME)
-              .then(cache => cache.put(request, copy));
-          }
-
-          return response;
-        });
-      })
+        return Response.error();
+      }
+    })()
   );
 });
