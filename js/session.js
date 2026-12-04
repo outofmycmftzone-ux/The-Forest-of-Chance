@@ -69,20 +69,32 @@ function validateSession(session) {
 }
 
 function normalizeSession(session) {
+  const history = Array.isArray(session.history)
+    ? session.history
+    : [];
+
   return {
     ...session,
     completedTurns: Number.isInteger(session.completedTurns)
       ? session.completedTurns
-      : session.history.length,
+      : history.length,
     currentTurn: session.currentTurn || null,
-    history: Array.isArray(session.history)
-      ? session.history
-      : [],
+    history,
     playerCooldowns: session.playerCooldowns || {},
     promptCooldowns: session.promptCooldowns || {},
     personalPromptHistory: session.personalPromptHistory || {},
     configuration: session.configuration || {}
   };
+}
+
+function isDuplicateSessionError(error) {
+  return error?.name === "ConstraintError";
+}
+
+function duplicateSessionMessage() {
+  return new Error(
+    "An active game already exists. Finish or discard it before starting another."
+  );
 }
 
 export async function getActiveSession() {
@@ -95,15 +107,23 @@ export async function getActiveSession() {
 }
 
 export async function createActiveSession(configuration = {}) {
-  const existing = await getActiveSession();
-
-  if (existing) {
-    throw new Error("An active game already exists.");
-  }
-
   const session = createEmptySession(configuration);
 
-  await saveRecord("sessions", session);
+  try {
+    await runTransaction(
+      ["sessions"],
+      "readwrite",
+      stores => {
+        stores.sessions.add(session);
+      }
+    );
+  } catch (error) {
+    if (isDuplicateSessionError(error)) {
+      throw duplicateSessionMessage();
+    }
+
+    throw error;
+  }
 
   return session;
 }
@@ -194,6 +214,8 @@ export async function finishActiveSession(snapshot = {}) {
     getAllRecords("customPrompts")
   ]);
 
+  const finishedAt = Date.now();
+
   const replay = {
     ...activeSession,
     ...snapshot,
@@ -203,8 +225,8 @@ export async function finishActiveSession(snapshot = {}) {
     photos,
     settings,
     customPrompts,
-    finishedAt: Date.now(),
-    savedAt: Date.now()
+    finishedAt,
+    savedAt: finishedAt
   };
 
   await runTransaction(
@@ -220,17 +242,24 @@ export async function finishActiveSession(snapshot = {}) {
 }
 
 export async function startNewGame(configuration = {}) {
-  const existing = await getActiveSession();
+  const session = createEmptySession(configuration);
 
-  if (existing) {
-    throw new Error(
-      "An active game must be finished or discarded before starting another."
+  try {
+    await runTransaction(
+      ["sessions", "replay"],
+      "readwrite",
+      stores => {
+        stores.sessions.add(session);
+        stores.replay.delete(REPLAY_SNAPSHOT_ID);
+      }
     );
+  } catch (error) {
+    if (isDuplicateSessionError(error)) {
+      throw duplicateSessionMessage();
+    }
+
+    throw error;
   }
-
-  const session = await createActiveSession(configuration);
-
-  await clearReplaySnapshot();
 
   return session;
 }
