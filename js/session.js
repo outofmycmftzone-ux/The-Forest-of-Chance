@@ -1,5 +1,7 @@
+
 import {
   getRecord,
+  getAllRecords,
   saveRecord,
   deleteRecord,
   runTransaction
@@ -8,28 +10,88 @@ import {
 const ACTIVE_SESSION_ID = "active";
 const REPLAY_SNAPSHOT_ID = "latest";
 
-function createId() {
-  if (crypto.randomUUID) {
+function createSessionId() {
+  if (globalThis.crypto?.randomUUID) {
     return `session_${crypto.randomUUID()}`;
   }
 
-  return `session_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  throw new Error("Secure session ID generation is unavailable.");
+}
+
+function createEmptySession(configuration = {}) {
+  const timestamp = Date.now();
+
+  return {
+    id: ACTIVE_SESSION_ID,
+    sessionId: createSessionId(),
+    status: "active",
+    configuration: { ...configuration },
+    completedTurns: 0,
+    currentTurn: null,
+    history: [],
+    playerCooldowns: {},
+    promptCooldowns: {},
+    personalPromptHistory: {},
+    createdAt: timestamp,
+    updatedAt: timestamp
+  };
 }
 
 function validateSession(session) {
   if (!session || typeof session !== "object") {
-    throw new Error("Invalid session data.");
+    throw new Error("A valid session is required.");
   }
 
-  if (!session.id || !session.status) {
-    throw new Error("Session is missing required information.");
+  if (session.id !== ACTIVE_SESSION_ID) {
+    throw new Error("Invalid active session ID.");
   }
 
-  return session;
+  if (
+    typeof session.sessionId !== "string" ||
+    !session.sessionId
+  ) {
+    throw new Error("The session ID is missing.");
+  }
+
+  if (!Array.isArray(session.history)) {
+    throw new Error("Session history must be an array.");
+  }
+
+  if (
+    session.completedTurns !== undefined &&
+    (!Number.isInteger(session.completedTurns) ||
+      session.completedTurns < 0)
+  ) {
+    throw new Error("Invalid completed turn count.");
+  }
+
+  return true;
+}
+
+function normalizeSession(session) {
+  return {
+    ...session,
+    completedTurns: Number.isInteger(session.completedTurns)
+      ? session.completedTurns
+      : session.history.length,
+    currentTurn: session.currentTurn || null,
+    history: Array.isArray(session.history)
+      ? session.history
+      : [],
+    playerCooldowns: session.playerCooldowns || {},
+    promptCooldowns: session.promptCooldowns || {},
+    personalPromptHistory: session.personalPromptHistory || {},
+    configuration: session.configuration || {}
+  };
 }
 
 export async function getActiveSession() {
-  return getRecord("sessions", ACTIVE_SESSION_ID);
+  const session = await getRecord(
+    "sessions",
+    ACTIVE_SESSION_ID
+  );
+
+  return session ? normalizeSession(session) : null;
 }
 
 export async function createActiveSession(configuration = {}) {
@@ -39,21 +101,7 @@ export async function createActiveSession(configuration = {}) {
     throw new Error("An active game already exists.");
   }
 
-  const timestamp = Date.now();
-
-  const session = {
-    id: ACTIVE_SESSION_ID,
-    sessionId: createId(),
-    status: "active",
-    configuration,
-    currentTurn: null,
-    history: [],
-    playerCooldowns: {},
-    promptCooldowns: {},
-    personalPromptHistory: {},
-    createdAt: timestamp,
-    updatedAt: timestamp
-  };
+  const session = createEmptySession(configuration);
 
   await saveRecord("sessions", session);
 
@@ -63,37 +111,36 @@ export async function createActiveSession(configuration = {}) {
 export async function saveActiveSession(session) {
   validateSession(session);
 
-  if (session.id !== ACTIVE_SESSION_ID) {
-    throw new Error("Cannot save an invalid active session.");
-  }
-
-  const updated = {
+  const updated = normalizeSession({
     ...session,
     updatedAt: Date.now()
-  };
+  });
 
   await saveRecord("sessions", updated);
 
   return updated;
 }
 
-export async function updateActiveSession(changes) {
+export async function updateActiveSession(changes = {}) {
+  if (!changes || typeof changes !== "object") {
+    throw new Error("Session changes must be an object.");
+  }
+
   const existing = await getActiveSession();
 
   if (!existing) {
-    throw new Error("There is no active game to update.");
+    throw new Error("There is no active game.");
   }
 
   const updated = {
     ...existing,
     ...changes,
     id: ACTIVE_SESSION_ID,
+    sessionId: existing.sessionId,
     updatedAt: Date.now()
   };
 
-  await saveRecord("sessions", updated);
-
-  return updated;
+  return saveActiveSession(updated);
 }
 
 export async function deleteActiveSession() {
@@ -106,27 +153,27 @@ export async function getReplaySnapshot() {
 
 export async function saveReplaySnapshot(snapshot) {
   if (!snapshot || typeof snapshot !== "object") {
-    throw new Error("Invalid replay snapshot.");
+    throw new Error("A valid replay snapshot is required.");
   }
 
-  const record = {
+  const replay = {
     ...snapshot,
     id: REPLAY_SNAPSHOT_ID,
     savedAt: Date.now()
   };
 
-  await saveRecord("replay", record);
+  await saveRecord("replay", replay);
 
-  return record;
+  return replay;
 }
 
 export async function clearReplaySnapshot() {
   await deleteRecord("replay", REPLAY_SNAPSHOT_ID);
 }
 
-export async function finishActiveSession(snapshot) {
+export async function finishActiveSession(snapshot = {}) {
   if (!snapshot || typeof snapshot !== "object") {
-    throw new Error("A valid replay snapshot is required.");
+    throw new Error("A valid final snapshot is required.");
   }
 
   const activeSession = await getActiveSession();
@@ -135,9 +182,28 @@ export async function finishActiveSession(snapshot) {
     throw new Error("There is no active game to finish.");
   }
 
+  const [
+    players,
+    photos,
+    settings,
+    customPrompts
+  ] = await Promise.all([
+    getAllRecords("players"),
+    getAllRecords("photos"),
+    getAllRecords("settings"),
+    getAllRecords("customPrompts")
+  ]);
+
   const replay = {
+    ...activeSession,
     ...snapshot,
     id: REPLAY_SNAPSHOT_ID,
+    status: "finished",
+    players,
+    photos,
+    settings,
+    customPrompts,
+    finishedAt: Date.now(),
     savedAt: Date.now()
   };
 
@@ -157,12 +223,16 @@ export async function startNewGame(configuration = {}) {
   const existing = await getActiveSession();
 
   if (existing) {
-    throw new Error("An active game must be finished or discarded first.");
+    throw new Error(
+      "An active game must be finished or discarded before starting another."
+    );
   }
+
+  const session = await createActiveSession(configuration);
 
   await clearReplaySnapshot();
 
-  return createActiveSession(configuration);
+  return session;
 }
 
 export async function discardGameData() {
@@ -177,8 +247,10 @@ export async function discardGameData() {
 }
 
 export async function getSessionStatus() {
-  const activeSession = await getActiveSession();
-  const replaySnapshot = await getReplaySnapshot();
+  const [activeSession, replaySnapshot] = await Promise.all([
+    getActiveSession(),
+    getReplaySnapshot()
+  ]);
 
   return {
     hasActiveSession: Boolean(activeSession),
