@@ -80,23 +80,37 @@ export function openDatabase() {
 export async function getRecord(storeName, id) {
   const database = await openDatabase();
   const transaction = database.transaction(storeName, "readonly");
-  const result = await requestToPromise(
-    transaction.objectStore(storeName).get(id)
-  );
+  const completion = transactionToPromise(transaction);
 
-  await transactionToPromise(transaction);
-  return result;
+  try {
+    const result = await requestToPromise(
+      transaction.objectStore(storeName).get(id)
+    );
+
+    await completion;
+    return result;
+  } catch (error) {
+    await completion.catch(() => {});
+    throw error;
+  }
 }
 
 export async function getAllRecords(storeName) {
   const database = await openDatabase();
   const transaction = database.transaction(storeName, "readonly");
-  const result = await requestToPromise(
-    transaction.objectStore(storeName).getAll()
-  );
+  const completion = transactionToPromise(transaction);
 
-  await transactionToPromise(transaction);
-  return result;
+  try {
+    const result = await requestToPromise(
+      transaction.objectStore(storeName).getAll()
+    );
+
+    await completion;
+    return result;
+  } catch (error) {
+    await completion.catch(() => {});
+    throw error;
+  }
 }
 
 export async function saveRecord(storeName, record) {
@@ -106,29 +120,44 @@ export async function saveRecord(storeName, record) {
 
   const database = await openDatabase();
   const transaction = database.transaction(storeName, "readwrite");
+  const completion = transactionToPromise(transaction);
 
-  transaction.objectStore(storeName).put(record);
-
-  await transactionToPromise(transaction);
-  return record;
+  try {
+    transaction.objectStore(storeName).put(record);
+    await completion;
+    return record;
+  } catch (error) {
+    await completion.catch(() => {});
+    throw error;
+  }
 }
 
 export async function deleteRecord(storeName, id) {
   const database = await openDatabase();
   const transaction = database.transaction(storeName, "readwrite");
+  const completion = transactionToPromise(transaction);
 
-  transaction.objectStore(storeName).delete(id);
-
-  await transactionToPromise(transaction);
+  try {
+    transaction.objectStore(storeName).delete(id);
+    await completion;
+  } catch (error) {
+    await completion.catch(() => {});
+    throw error;
+  }
 }
 
 export async function clearStore(storeName) {
   const database = await openDatabase();
   const transaction = database.transaction(storeName, "readwrite");
+  const completion = transactionToPromise(transaction);
 
-  transaction.objectStore(storeName).clear();
-
-  await transactionToPromise(transaction);
+  try {
+    transaction.objectStore(storeName).clear();
+    await completion;
+  } catch (error) {
+    await completion.catch(() => {});
+    throw error;
+  }
 }
 
 export async function runTransaction(storeNames, mode, operation) {
@@ -148,8 +177,10 @@ export async function runTransaction(storeNames, mode, operation) {
     await completion;
     return result;
   } catch (error) {
-    if (transaction.readyState !== "done") {
+    try {
       transaction.abort();
+    } catch {
+      // The transaction may already have completed or aborted.
     }
 
     await completion.catch(() => {});
