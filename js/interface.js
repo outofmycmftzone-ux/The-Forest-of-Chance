@@ -62,14 +62,12 @@ export function showScreen(screenName) {
 
   screens.forEach(screen => {
     const active = screen === target;
-
     screen.classList.toggle("active", active);
     screen.setAttribute("aria-hidden", String(!active));
     screen.inert = !active;
   });
 
   state.currentScreen = screenName;
-
   target.focus?.({ preventScroll: true });
 
   return target;
@@ -92,6 +90,10 @@ export function setGameStatus(message) {
   return setStatus(message, "[data-game-status]");
 }
 
+export function setSetupStatus(message) {
+  return setText("[data-setup-status]", message);
+}
+
 export function setLoading(isLoading, message = "Loading...") {
   const app = getElement("#app");
 
@@ -107,7 +109,10 @@ export function setLoading(isLoading, message = "Loading...") {
 
   getElements("[data-action]").forEach(control => {
     if (isLoading) {
-      control.dataset.wasDisabled = String(control.disabled);
+      if (control.dataset.wasDisabled === undefined) {
+        control.dataset.wasDisabled = String(control.disabled);
+      }
+
       control.disabled = true;
     } else if (control.dataset.wasDisabled !== undefined) {
       control.disabled = control.dataset.wasDisabled === "true";
@@ -122,6 +127,81 @@ export function setResumeAvailable(available) {
   if (!button) return false;
 
   button.hidden = !available;
+  return true;
+}
+
+export function getPlayerNameInput() {
+  return getElement("[data-player-name-input]")?.value.trim() ?? "";
+}
+
+export function clearPlayerNameInput() {
+  const input = getElement("[data-player-name-input]");
+
+  if (!input) return false;
+
+  input.value = "";
+  input.focus();
+
+  return true;
+}
+
+export function setStartGameAvailable(available) {
+  return setDisabled('[data-action="start-game"]', !available);
+}
+
+export function renderPlayerRoster(players) {
+  if (!Array.isArray(players)) {
+    throw new Error("Players must be provided as an array.");
+  }
+
+  const container = getElement("[data-player-roster]");
+
+  if (!container) return false;
+
+  container.replaceChildren();
+
+  setText(
+    "[data-player-count]",
+    `${players.length} player${players.length === 1 ? "" : "s"}`
+  );
+
+  if (players.length === 0) {
+    const empty = document.createElement("p");
+    empty.dataset.playerEmptyState = "";
+    empty.textContent = "No players have been added yet.";
+    container.append(empty);
+    setStartGameAvailable(false);
+    return true;
+  }
+
+  players.forEach(player => {
+    if (!player?.id || !player.name) return;
+
+    const row = document.createElement("div");
+    row.className = "player-roster-item";
+    row.dataset.playerId = player.id;
+
+    const name = document.createElement("span");
+    name.className = "player-roster-name";
+    name.textContent = player.name;
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "text-button player-remove-button";
+    remove.dataset.action = "remove-player";
+    remove.dataset.playerId = player.id;
+    remove.textContent = "Remove";
+    remove.setAttribute(
+      "aria-label",
+      `Remove ${player.name}`
+    );
+
+    row.append(name, remove);
+    container.append(row);
+  });
+
+  setStartGameAvailable(players.length > 0);
+
   return true;
 }
 
@@ -257,7 +337,8 @@ export function renderParticipantSelection(candidates, options = {}) {
   if (partner) {
     const partnerLabel = document.createElement("p");
     partnerLabel.className = "participant-partner";
-    partnerLabel.textContent = `${partner.name} will join as the assigned partner.`;
+    partnerLabel.textContent =
+      `${partner.name} will join as the assigned partner.`;
     container.append(partnerLabel);
   }
 
@@ -268,7 +349,6 @@ export function renderParticipantSelection(candidates, options = {}) {
       minimum === maximum
         ? `The game will randomly select ${minimum} participant${minimum === 1 ? "" : "s"}.`
         : `The game will randomly select between ${minimum} and ${maximum} participants.`;
-
     container.append(randomMessage);
   } else {
     candidates.forEach(player => {
@@ -306,7 +386,12 @@ export function renderParticipantSelection(candidates, options = {}) {
 
   if (confirmButton) {
     confirmButton.hidden = false;
-    confirmButton.disabled = false;
+
+    const selectedCount = getSelectedParticipantIds().length;
+
+    confirmButton.disabled =
+      selection !== "random" &&
+      (selectedCount < minimum || selectedCount > maximum);
   }
 
   return true;
@@ -366,7 +451,6 @@ export function showPauseMenu() {
   if (!menu) return false;
 
   state.lastFocusedElement = document.activeElement;
-
   menu.hidden = false;
 
   const firstButton = getElement("button", menu);
@@ -415,6 +499,7 @@ function handleDocumentClick(event) {
   state.actionHandler(action, {
     control,
     value: control.dataset.value ?? null,
+    playerId: control.dataset.playerId ?? null,
     screen: state.currentScreen
   });
 }
