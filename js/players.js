@@ -1,16 +1,17 @@
+
 import {
   getRecord,
   getAllRecords,
   saveRecord,
-  deleteRecord
+  runTransaction
 } from "./database.js";
 
 function createId(prefix) {
-  if (crypto.randomUUID) {
+  if (globalThis.crypto?.randomUUID) {
     return `${prefix}_${crypto.randomUUID()}`;
   }
 
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  throw new Error("Secure ID generation is unavailable.");
 }
 
 function normalizeName(name) {
@@ -23,19 +24,58 @@ function validateName(name) {
   }
 
   if (name.length > 40) {
-    throw new Error("Player names must be 40 characters or fewer.");
+    throw new Error("Player names cannot exceed 40 characters.");
   }
 
   return name;
 }
 
+function validatePhotoId(photoId) {
+  if (photoId !== null && typeof photoId !== "string") {
+    throw new Error("A photo ID must be a string or null.");
+  }
+
+  return photoId || null;
+}
+
+function createUpdatedPlayer(player, changes) {
+  const updated = {
+    ...player,
+    updatedAt: Date.now()
+  };
+
+  if (Object.prototype.hasOwnProperty.call(changes, "name")) {
+    updated.name = validateName(normalizeName(changes.name));
+  }
+
+  if (Object.prototype.hasOwnProperty.call(changes, "photoId")) {
+    updated.photoId = validatePhotoId(changes.photoId);
+  }
+
+  if (Object.prototype.hasOwnProperty.call(changes, "isPresent")) {
+    updated.isPresent = Boolean(changes.isPresent);
+  }
+
+  if (Object.prototype.hasOwnProperty.call(changes, "partnerId")) {
+    throw new Error(
+      "Use setPlayerPartner to change a partner assignment."
+    );
+  }
+
+  return updated;
+}
+
 export async function getPlayers() {
   const players = await getAllRecords("players");
 
-  return players.sort((a, b) => a.createdAt - b.createdAt);
+  return players.sort((a, b) =>
+    (a.createdAt || 0) - (b.createdAt || 0)
+  );
 }
 
 export async function getPlayer(playerId) {
+  if (!playerId) return null;
+
   return getRecord("players", playerId);
 }
 
@@ -53,125 +93,222 @@ export async function createPlayer(name) {
   };
 
   await saveRecord("players", player);
+
   return player;
 }
 
-export async function updatePlayer(playerId, changes) {
+export async function updatePlayer(playerId, changes = {}) {
+  if (!playerId) {
+    throw new Error("A player ID is required.");
+  }
+
+  if (!changes || typeof changes !== "object") {
+    throw new Error("Player changes must be an object.");
+  }
+
   const existing = await getPlayer(playerId);
 
   if (!existing) {
-    throw new Error("That player could not be found.");
+    throw new Error("Player not found.");
   }
 
-  const updated = {
-    ...existing,
-    updatedAt: Date.now()
-  };
+  const updated = createUpdatedPlayer(existing, changes);
+  const photoChanged = existing.photoId !== updated.photoId;
 
-  if (Object.hasOwn(changes, "name")) {
-    updated.name = validateName(normalizeName(changes.name));
+  if (photoChanged) {
+    await runTransaction(
+      ["players", "photos"],
+      "readwrite",
+      stores => {
+        stores.players.put(updated);
+
+        if (existing.photoId) {
+          stores.photos.delete(existing.photoId);
+        }
+      }
+    );
+  } else {
+    await saveRecord("players", updated);
   }
 
-  if (Object.hasOwn(changes, "photoId")) {
-    updated.photoId = changes.photoId || null;
-  }
-
-  if (Object.hasOwn(changes, "isPresent")) {
-    updated.isPresent = Boolean(changes.isPresent);
-  }
-
-  await saveRecord("players", updated);
   return updated;
 }
 
 export async function setPlayerPartner(playerId, partnerId) {
-  if (playerId === partnerId) {
+  if (!playerId) {
+    throw new Error("A player ID is required.");
+  }
+
+  if (partnerId === playerId) {
     throw new Error("A player cannot be their own partner.");
   }
 
   const player = await getPlayer(playerId);
 
   if (!player) {
-    throw new Error("That player could not be found.");
+    throw new Error("Player not found.");
   }
 
-  if (partnerId) {
+  if (partnerId !== null && partnerId !== undefined && partnerId !== "") {
     const partner = await getPlayer(partnerId);
 
     if (!partner) {
-      throw new Error("The selected partner could not be found.");
+      throw new Error("The selected partner does not exist.");
     }
+
+    const oldPlayerPartner = player.partnerId
+      ? await getPlayer(player.partnerId)
+      : null;
+
+    const oldSelectedPartnerPartner = partner.partnerId
+      ? await getPlayer(partner.partnerId)
+      : null;
+
+    const timestamp = Date.now();
+
+    const updatedPlayer = {
+      ...player,
+      partnerId: partner.id,
+      updatedAt: timestamp
+    };
+
+    const updatedPartner = {
+      ...partner,
+      partnerId: player.id,
+      updatedAt: timestamp
+    };
+
+    const recordsToUpdate = new Map();
+
+    if (
+      oldPlayerPartner &&
+      oldPlayerPartner.id !== partner.id &&
+      oldPlayerPartner.partnerId === player.id
+    ) {
+      recordsToUpdate.set(oldPlayerPartner.id, {
+        ...oldPlayerPartner,
+        partnerId: null,
+        updatedAt: timestamp
+      });
+    }
+
+    if (
+      oldSelectedPartnerPartner &&
+      oldSelectedPartnerPartner.id !== player.id &&
+      oldSelectedPartnerPartner.id !== oldPlayerPartner?.id &&
+      oldSelectedPartnerPartner.partnerId === partner.id
+    ) {
+      recordsToUpdate.set(oldSelectedPartnerPartner.id, {
+        ...oldSelectedPartnerPartner,
+        partnerId: null,
+        updatedAt: timestamp
+      });
+    }
+
+    recordsToUpdate.set(player.id, updatedPlayer);
+    recordsToUpdate.set(partner.id, updatedPartner);
+
+    await runTransaction(
+      ["players"],
+      "readwrite",
+      stores => {
+        recordsToUpdate.forEach(record => {
+          stores.players.put(record);
+        });
+      }
+    );
+
+    return {
+      player: updatedPlayer,
+      partner: updatedPartner
+    };
   }
+
+  const oldPartner = player.partnerId
+    ? await getPlayer(player.partnerId)
+    : null;
 
   const timestamp = Date.now();
 
   const updatedPlayer = {
     ...player,
-    partnerId: partnerId || null,
+    partnerId: null,
     updatedAt: timestamp
   };
 
-  await saveRecord("players", updatedPlayer);
+  await runTransaction(
+    ["players"],
+    "readwrite",
+    stores => {
+      stores.players.put(updatedPlayer);
 
-  if (player.partnerId && player.partnerId !== partnerId) {
-    const previousPartner = await getPlayer(player.partnerId);
-
-    if (previousPartner?.partnerId === playerId) {
-      await saveRecord("players", {
-        ...previousPartner,
-        partnerId: null,
-        updatedAt: timestamp
-      });
-    }
-  }
-
-  if (partnerId) {
-    const partner = await getPlayer(partnerId);
-
-    if (partner.partnerId && partner.partnerId !== playerId) {
-      const previousPartner = await getPlayer(partner.partnerId);
-
-      if (previousPartner?.partnerId === partnerId) {
-        await saveRecord("players", {
-          ...previousPartner,
+      if (oldPartner && oldPartner.partnerId === player.id) {
+        stores.players.put({
+          ...oldPartner,
           partnerId: null,
           updatedAt: timestamp
         });
       }
     }
+  );
 
-    await saveRecord("players", {
-      ...partner,
-      partnerId: playerId,
-      updatedAt: timestamp
-    });
-  }
-
-  return getPlayer(playerId);
+  return {
+    player: updatedPlayer,
+    partner: oldPartner
+      ? {
+          ...oldPartner,
+          partnerId:
+            oldPartner.partnerId === player.id
+              ? null
+              : oldPartner.partnerId,
+          updatedAt: timestamp
+        }
+      : null
+  };
 }
 
 export async function removePlayer(playerId) {
+  if (!playerId) {
+    throw new Error("A player ID is required.");
+  }
+
   const player = await getPlayer(playerId);
 
-  if (!player) return;
+  if (!player) {
+    return false;
+  }
 
-  if (player.partnerId) {
-    const partner = await getPlayer(player.partnerId);
+  const players = await getPlayers();
+  const timestamp = Date.now();
 
-    if (partner?.partnerId === playerId) {
-      await saveRecord("players", {
-        ...partner,
-        partnerId: null,
-        updatedAt: Date.now()
+  const affectedPlayers = players
+    .filter(candidate =>
+      candidate.id !== playerId &&
+      candidate.partnerId === playerId
+    )
+    .map(candidate => ({
+      ...candidate,
+      partnerId: null,
+      updatedAt: timestamp
+    }));
+
+  await runTransaction(
+    ["players", "photos"],
+    "readwrite",
+    stores => {
+      stores.players.delete(playerId);
+
+      if (player.photoId) {
+        stores.photos.delete(player.photoId);
+      }
+
+      affectedPlayers.forEach(candidate => {
+        stores.players.put(candidate);
       });
     }
-  }
+  );
 
-  if (player.photoId) {
-    await deleteRecord("photos", player.photoId);
-  }
-
-  await deleteRecord("players", playerId);
+  return true;
 }
 
 export async function setPlayerAttendance(playerId, isPresent) {
@@ -180,5 +317,6 @@ export async function setPlayerAttendance(playerId, isPresent) {
 
 export async function getPresentPlayers() {
   const players = await getPlayers();
-  return players.filter(player => player.isPresent);
+
+  return players.filter(player => player.isPresent === true);
 }
