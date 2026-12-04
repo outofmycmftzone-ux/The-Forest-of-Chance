@@ -1,16 +1,15 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07110C">
-  <meta name="description" content="A truth or dare game that blends the lines of curiosity and pushes the perception of boundaries.">
+  <meta name="description" content="A truth or dare game that blends curiosity, chance and adventure.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-
   <title>The Forest of Chance</title>
-
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/main.css">
   <link rel="icon" href="assets/icons/icon-192.png">
@@ -18,16 +17,150 @@
 </head>
 <body>
   <main id="app">
-    <section id="screen-home" class="screen screen-home active">
+    <section id="screen-home" class="screen screen-home active" aria-label="Home">
       <div class="home-content">
         <div class="home-emblem" aria-hidden="true"></div>
         <p class="home-eyebrow">A game of curiosity and chance</p>
         <h1>The Forest<br>of Chance</h1>
         <p class="home-tagline">Enter if you dare.</p>
+
+        <div class="home-actions">
+          <button type="button" class="primary-button" data-action="new-game">
+            Enter the game
+          </button>
+
+          <button type="button" class="secondary-button" data-action="resume-game" data-resume-button hidden>
+            Resume game
+          </button>
+
+          <button type="button" class="text-button" data-action="players">
+            Players
+          </button>
+
+          <button type="button" class="text-button" data-action="settings">
+            Settings
+          </button>
+        </div>
+
         <div id="app-status" role="status" aria-live="polite">
           The forest awaits.
         </div>
       </div>
+    </section>
+
+    <section id="screen-gameplay" class="screen screen-gameplay" aria-label="Gameplay" aria-hidden="true" tabindex="-1">
+      <header class="game-header">
+        <div class="game-brand">
+          <span class="game-brand-mark" aria-hidden="true">✧</span>
+          <span>The Forest of Chance</span>
+        </div>
+
+        <div class="game-header-actions">
+          <span data-turn-number>TURN 1</span>
+          <button type="button" class="icon-button" data-action="pause" aria-label="Pause game">
+            <span aria-hidden="true">Ⅱ</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="game-content">
+        <section class="turn-stage" aria-label="Current turn">
+          <p class="section-eyebrow">The chosen one</p>
+
+          <div class="player-reveal" data-player-reveal hidden>
+            <img data-player-photo alt="" hidden>
+            <div class="player-placeholder" aria-hidden="true">✧</div>
+            <h2 data-player-name></h2>
+          </div>
+
+          <div class="bottle-stage" data-bottle-stage aria-hidden="true">
+            <div class="bottle-glow"></div>
+            <div class="bottle">
+              <div class="bottle-neck"></div>
+              <div class="bottle-body">
+                <div class="bottle-liquid"></div>
+                <div class="bottle-highlight"></div>
+              </div>
+            </div>
+          </div>
+
+          <p class="turn-player-label" data-turn-player></p>
+        </section>
+
+        <section class="challenge-type-section" data-challenge-type-selection hidden>
+          <p class="section-eyebrow">Choose your path</p>
+          <div class="challenge-type-options">
+            <button type="button" class="challenge-choice truth-choice" data-action="truth">
+              <span class="choice-symbol" aria-hidden="true">☾</span>
+              <span class="choice-title">Truth</span>
+              <span class="choice-description">Reveal something real.</span>
+            </button>
+
+            <button type="button" class="challenge-choice dare-choice" data-action="dare">
+              <span class="choice-symbol" aria-hidden="true">✧</span>
+              <span class="choice-title">Dare</span>
+              <span class="choice-description">Step into the unknown.</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="participant-section" data-participant-selection hidden>
+          <p class="section-eyebrow">Gather your company</p>
+          <h2>Who will join?</h2>
+          <p class="participant-instructions">Choose the participants for this challenge.</p>
+
+          <div class="participant-list" data-participant-list></div>
+
+          <button type="button" class="primary-button" data-action="confirm-participants">
+            Confirm participants
+          </button>
+        </section>
+
+        <section class="challenge-section" data-challenge-display hidden>
+          <p class="section-eyebrow">The challenge</p>
+
+          <div class="challenge-card">
+            <p class="challenge-player" data-challenge-player></p>
+            <h2 data-challenge-text></h2>
+            <p class="challenge-participants" data-challenge-participants></p>
+          </div>
+
+          <div class="challenge-actions">
+            <button type="button" class="primary-button" data-action="complete">
+              Complete
+            </button>
+
+            <button type="button" class="secondary-button" data-action="pass">
+              Pass
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <div class="pause-overlay" data-pause-menu hidden>
+        <div class="pause-panel" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+          <p class="section-eyebrow">The forest waits</p>
+          <h2 id="pause-title">Paused</h2>
+
+          <button type="button" class="primary-button" data-action="resume">
+            Resume
+          </button>
+
+          <button type="button" class="secondary-button" data-action="players">
+            Manage players
+          </button>
+
+          <button type="button" class="secondary-button" data-action="boundaries">
+            Challenge boundaries
+          </button>
+
+          <button type="button" class="text-button" data-action="home">
+            Return to entrance
+          </button>
+        </div>
+      </div>
+
+      <div class="game-status" role="status" aria-live="polite" data-game-status></div>
     </section>
   </main>
 
