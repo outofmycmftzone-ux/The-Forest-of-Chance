@@ -1,4 +1,4 @@
-const CACHE_NAME = "forest-of-chance-v1";
+const CACHE_NAME = "forest-of-chance-v2";
 
 const APP_FILES = [
   "./",
