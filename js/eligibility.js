@@ -1,3 +1,4 @@
+
 import { getSetup } from "./setup.js";
 import { getPresentPlayers } from "./players.js";
 
@@ -12,7 +13,50 @@ function isValidPlayer(player) {
   return Boolean(
     player &&
     typeof player.id === "string" &&
-    typeof player.name === "string"
+    player.id.length > 0
+  );
+}
+
+function getRequirements(prompt) {
+  return prompt?.requirements || {};
+}
+
+function getAdditionalRequirements(prompt) {
+  const additional = getRequirements(prompt).additionalParticipants || {};
+
+  return {
+    minimum: Number.isInteger(additional.minimum)
+      ? additional.minimum
+      : 0,
+    maximum: Number.isInteger(additional.maximum)
+      ? additional.maximum
+      : 0,
+    selection: additional.selection || "none",
+    allowAssignedPartners: additional.allowAssignedPartners === true
+  };
+}
+
+function isIntimatePrompt(prompt) {
+  return prompt?.packId === "intimate";
+}
+
+function requiresPrivateBoundary(prompt) {
+  return getRequirements(prompt).privacy === "private";
+}
+
+function requiresGroupBoundary(prompt) {
+  const additional = getAdditionalRequirements(prompt);
+
+  return (
+    !getRequirements(prompt).partnerRequired &&
+    (additional.minimum > 0 || additional.maximum > 0)
+  );
+}
+
+function requiresCoupleBoundary(prompt) {
+  return (
+    isIntimatePrompt(prompt) &&
+    getRequirements(prompt).partnerRequired === true
   );
 }
 
@@ -25,7 +69,9 @@ export async function getEligibilityContext() {
   return {
     setup,
     players,
-    playerById: new Map(players.map(player => [player.id, player]))
+    playerById: new Map(
+      players.map(player => [player.id, player])
+    )
   };
 }
 
@@ -33,35 +79,80 @@ export function isPlayerAvailable(player, context) {
   if (!isValidPlayer(player)) return false;
 
   return context.players.some(
-    presentPlayer => presentPlayer.id === player.id
+    candidate => candidate.id === player.id
   );
 }
 
 export function areBoundariesSatisfied(prompt, context) {
-  const requirements = prompt?.requirements || {};
-  const boundaries = requirements.boundaries || [];
+  const requirements = getRequirements(prompt);
+  const boundaries = Array.isArray(requirements.boundaries)
+    ? requirements.boundaries
+    : [];
 
-  if (!Array.isArray(boundaries)) return false;
+  const enabledBoundaries = context.setup?.boundaries || {};
 
-  return boundaries.every(boundary => {
-    if (!VALID_BOUNDARIES.includes(boundary)) return false;
+  if (boundaries.some(boundary =>
+    !VALID_BOUNDARIES.includes(boundary)
+  )) {
+    return false;
+  }
 
-    return context.setup.boundaries[boundary] === true;
-  });
+  if (boundaries.some(boundary =>
+    enabledBoundaries[boundary] !== true
+  )) {
+    return false;
+  }
+
+  if (
+    requiresPrivateBoundary(prompt) &&
+    enabledBoundaries.privateChallenges !== true
+  ) {
+    return false;
+  }
+
+  if (
+    requiresGroupBoundary(prompt) &&
+    enabledBoundaries.groupChallenges !== true
+  ) {
+    return false;
+  }
+
+  if (
+    requiresCoupleBoundary(prompt) &&
+    enabledBoundaries.coupleChallenges !== true
+  ) {
+    return false;
+  }
+
+  if (
+    isIntimatePrompt(prompt) &&
+    requirements.partnerRequired === true &&
+    enabledBoundaries.coupleChallenges !== true
+  ) {
+    return false;
+  }
+
+  return true;
 }
 
 export function isPartnerEligible(player, context) {
-  if (!isValidPlayer(player) || !player.partnerId) return false;
+  if (!isValidPlayer(player) || !player.partnerId) {
+    return false;
+  }
 
   const partner = context.playerById.get(player.partnerId);
 
-  if (!partner) return false;
+  if (!partner || partner.id === player.id) {
+    return false;
+  }
 
   return partner.partnerId === player.id;
 }
 
 export function getEligiblePartners(player, context) {
-  if (!isPartnerEligible(player, context)) return [];
+  if (!isPartnerEligible(player, context)) {
+    return [];
+  }
 
   return [
     context.playerById.get(player.partnerId)
@@ -73,39 +164,36 @@ export function getEligibleAdditionalParticipants(
   selectedPlayer,
   context
 ) {
-  const requirements = prompt?.requirements || {};
-  const participantRules = requirements.additionalParticipants || {};
-
-  const minimum = Number(participantRules.minimum ?? 0);
-  const maximum = Number(participantRules.maximum ?? 0);
-
-  if (minimum === 0 && maximum === 0) return [];
-
-  let candidates = context.players.filter(
-    player => player.id !== selectedPlayer.id
-  );
-
-  const selectedPartner = selectedPlayer.partnerId
-    ? context.playerById.get(selectedPlayer.partnerId)
-    : null;
-
-  if (
-    selectedPartner &&
-    !participantRules.allowAssignedPartners
-  ) {
-    candidates = candidates.filter(
-      player => player.id !== selectedPartner.id
-    );
+  if (!isPlayerAvailable(selectedPlayer, context)) {
+    return [];
   }
 
-  if (requirements.partnerRequired) {
-    if (!isPartnerEligible(selectedPlayer, context)) return [];
+  const requirements = getRequirements(prompt);
+  const additional = getAdditionalRequirements(prompt);
 
-    const partner = context.playerById.get(selectedPlayer.partnerId);
+  const candidates = context.players.filter(player =>
+    player.id !== selectedPlayer.id
+  );
 
-    candidates = candidates.filter(
-      player => player.id === partner.id
+  if (requirements.partnerRequired === true) {
+    const partners = getEligiblePartners(
+      selectedPlayer,
+      context
     );
+
+    if (partners.length === 0) {
+      return [];
+    }
+
+    return partners;
+  }
+
+  if (!additional.allowAssignedPartners) {
+    return candidates.filter(player => {
+      const partner = context.playerById.get(player.partnerId);
+
+      return !partner || partner.id === selectedPlayer.id;
+    });
   }
 
   return candidates;
@@ -116,38 +204,42 @@ export function isPromptEligibleForPlayer(
   player,
   context
 ) {
-  if (!prompt || !isValidPlayer(player)) return false;
-
-  if (!isPlayerAvailable(player, context)) return false;
-
-  const requirements = prompt.requirements || {};
-
-  if (!areBoundariesSatisfied(prompt, context)) return false;
-
-  if (
-    requirements.partnerRequired &&
-    !isPartnerEligible(player, context)
-  ) {
+  if (!prompt?.id || !isValidPlayer(player)) {
     return false;
   }
 
-  const participantRules =
-    requirements.additionalParticipants || {};
+  if (!isPlayerAvailable(player, context)) {
+    return false;
+  }
 
-  const minimum = Number(participantRules.minimum ?? 0);
-  const maximum = Number(participantRules.maximum ?? 0);
+  if (!areBoundariesSatisfied(prompt, context)) {
+    return false;
+  }
+
+  const requirements = getRequirements(prompt);
+  const additional = getAdditionalRequirements(prompt);
+
+  if (requirements.partnerRequired === true) {
+    if (!isPartnerEligible(player, context)) {
+      return false;
+    }
+  }
+
+  const candidates = getEligibleAdditionalParticipants(
+    prompt,
+    player,
+    context
+  );
+
+  if (candidates.length < additional.minimum) {
+    return false;
+  }
 
   if (
-    minimum > 0 ||
-    maximum > 0
+    requirements.partnerRequired === true &&
+    candidates.length === 0
   ) {
-    const candidates = getEligibleAdditionalParticipants(
-      prompt,
-      player,
-      context
-    );
-
-    if (candidates.length < minimum) return false;
+    return false;
   }
 
   return true;
@@ -167,30 +259,25 @@ export function getEligiblePromptsForPlayer(
   player,
   context
 ) {
+  if (!Array.isArray(prompts)) {
+    return [];
+  }
+
   return prompts.filter(prompt =>
     isPromptEligibleForPlayer(prompt, player, context)
   );
 }
 
 export function getParticipantRequirements(prompt) {
-  const requirements = prompt?.requirements || {};
+  const requirements = getRequirements(prompt);
+  const additional = getAdditionalRequirements(prompt);
 
   return {
-    partnerRequired: Boolean(requirements.partnerRequired),
-    boundaries: [...(requirements.boundaries || [])],
-    additionalParticipants: {
-      minimum: Number(
-        requirements.additionalParticipants?.minimum ?? 0
-      ),
-      maximum: Number(
-        requirements.additionalParticipants?.maximum ?? 0
-      ),
-      selection:
-        requirements.additionalParticipants?.selection || "none",
-      allowAssignedPartners: Boolean(
-        requirements.additionalParticipants?.allowAssignedPartners
-      )
-    },
+    partnerRequired: requirements.partnerRequired === true,
+    boundaries: Array.isArray(requirements.boundaries)
+      ? [...requirements.boundaries]
+      : [],
+    additionalParticipants: additional,
     privacy: requirements.privacy || "group"
   };
 }
