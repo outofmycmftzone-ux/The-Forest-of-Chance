@@ -523,6 +523,7 @@ async function dispatchAction(action, details) {
     }
 
     case "players":
+      hidePauseMenu();
       navigate("setup");
       await refreshPlayerRoster();
       updateSetupStatus("");
