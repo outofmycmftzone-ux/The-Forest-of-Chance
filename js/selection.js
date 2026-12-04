@@ -1,8 +1,9 @@
+
 const PLAYER_COOLDOWN_TURNS = 3;
 
 function secureRandomInteger(maximum) {
   if (!Number.isSafeInteger(maximum) || maximum < 1) {
-    throw new Error("Random selection requires a positive maximum.");
+    throw new Error("A positive maximum is required.");
   }
 
   if (!globalThis.crypto?.getRandomValues) {
@@ -21,6 +22,20 @@ function secureRandomInteger(maximum) {
   } while (value >= limit);
 
   return value % maximum;
+}
+
+function getLastSelectedTurn(player, playerCooldowns) {
+  const cooldown = playerCooldowns?.[player.id];
+
+  if (typeof cooldown === "number") {
+    return cooldown;
+  }
+
+  if (Number.isInteger(cooldown?.lastSelectedTurn)) {
+    return cooldown.lastSelectedTurn;
+  }
+
+  return null;
 }
 
 export function selectRandomItem(items) {
@@ -50,20 +65,6 @@ export function shuffleItems(items) {
   return shuffled;
 }
 
-function getPlayerLastSelectedTurn(player, playerCooldowns) {
-  const value = playerCooldowns?.[player.id];
-
-  if (typeof value === "number") {
-    return value;
-  }
-
-  if (typeof value?.lastSelectedTurn === "number") {
-    return value.lastSelectedTurn;
-  }
-
-  return null;
-}
-
 export function getPlayersOutsideCooldown(
   players,
   playerCooldowns = {},
@@ -74,15 +75,19 @@ export function getPlayersOutsideCooldown(
   }
 
   return players.filter(player => {
-    const lastSelectedTurn = getPlayerLastSelectedTurn(
+    const lastSelectedTurn = getLastSelectedTurn(
       player,
       playerCooldowns
     );
 
-    if (lastSelectedTurn === null) return true;
+    if (lastSelectedTurn === null) {
+      return true;
+    }
 
-    return completedTurns - lastSelectedTurn >
-      PLAYER_COOLDOWN_TURNS;
+    return (
+      completedTurns - lastSelectedTurn >=
+      PLAYER_COOLDOWN_TURNS
+    );
   });
 }
 
@@ -93,6 +98,10 @@ export function selectRandomPlayer(
 ) {
   if (!Array.isArray(players) || players.length === 0) {
     return null;
+  }
+
+  if (!Number.isInteger(completedTurns) || completedTurns < 0) {
+    throw new Error("Completed turns must be a non-negative integer.");
   }
 
   const availablePlayers = getPlayersOutsideCooldown(
@@ -107,22 +116,15 @@ export function selectRandomPlayer(
 
   const oldestSelection = Math.min(
     ...players.map(player => {
-      const lastSelectedTurn = getPlayerLastSelectedTurn(
-        player,
-        playerCooldowns
-      );
-
-      return lastSelectedTurn ?? -1;
+      return getLastSelectedTurn(player, playerCooldowns) ?? -1;
     })
   );
 
   const fallbackPlayers = players.filter(player => {
-    const lastSelectedTurn = getPlayerLastSelectedTurn(
-      player,
-      playerCooldowns
+    return (
+      (getLastSelectedTurn(player, playerCooldowns) ?? -1) ===
+      oldestSelection
     );
-
-    return (lastSelectedTurn ?? -1) === oldestSelection;
   });
 
   return selectRandomItem(fallbackPlayers);
@@ -143,15 +145,15 @@ export function selectRandomPrompt(
 
   const excluded = new Set(excludedPromptIds);
 
-  let candidates = prompts.filter(
-    prompt => !excluded.has(prompt.id)
+  let candidates = prompts.filter(prompt =>
+    prompt?.id && !excluded.has(prompt.id)
   );
 
   if (Array.isArray(allowedPromptIds)) {
     const allowed = new Set(allowedPromptIds);
 
-    candidates = candidates.filter(
-      prompt => allowed.has(prompt.id)
+    candidates = candidates.filter(prompt =>
+      allowed.has(prompt.id)
     );
   }
 
@@ -176,16 +178,28 @@ export function selectRandomParticipants(
     throw new Error("Invalid participant selection limits.");
   }
 
-  if (candidates.length < minimum) {
+  const uniqueCandidates = [
+    ...new Map(
+      candidates
+        .filter(player => player?.id)
+        .map(player => [player.id, player])
+    ).values()
+  ];
+
+  if (uniqueCandidates.length < minimum) {
     return null;
   }
 
-  const upperLimit = Math.min(maximum, candidates.length);
+  const upperLimit = Math.min(
+    maximum,
+    uniqueCandidates.length
+  );
+
   const count = minimum + secureRandomInteger(
     upperLimit - minimum + 1
   );
 
-  return shuffleItems(candidates).slice(0, count);
+  return shuffleItems(uniqueCandidates).slice(0, count);
 }
 
 export function getPlayerCooldownLength() {
