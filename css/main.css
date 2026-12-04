@@ -1,0 +1,217 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  color-scheme: dark;
+  --forest-black: #07110C;
+  --forest-deep: #0B1B13;
+  --forest-green: #123F32;
+  --forest-moss: #263A2C;
+  --acid-green: #B9FF35;
+  --neon-white: #F4FFF0;
+  --chrome: #BFC8C6;
+  --muted: #8D9B91;
+  --font-display: 'Cinzel', Georgia, serif;
+  --font-body: 'DM Sans', Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  background: var(--forest-black);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  overflow-x: hidden;
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(18, 63, 50, 0.38), transparent 65%),
+    linear-gradient(180deg, #0B1B13 0%, #07110C 75%);
+  color: var(--neon-white);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+#app {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.screen {
+  position: relative;
+  display: none;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.screen.active {
+  display: flex;
+}
+
+.screen-home {
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.screen-home::before,
+.screen-home::after {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  pointer-events: none;
+}
+
+.screen-home::before {
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 50%, transparent 15%, rgba(0, 0, 0, 0.28) 100%),
+    linear-gradient(90deg, rgba(7, 17, 12, 0.5), transparent 50%, rgba(7, 17, 12, 0.5));
+}
+
+.screen-home::after {
+  inset: 12px;
+  border: 1px solid rgba(191, 200, 198, 0.13);
+  pointer-events: none;
+}
+
+.home-content {
+  width: 100%;
+  max-width: 520px;
+  text-align: center;
+  animation: home-arrive 1.2s ease both;
+}
+
+.home-emblem {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  margin: 0 auto 30px;
+  border: 1px solid rgba(191, 200, 198, 0.65);
+  border-radius: 50%;
+  box-shadow:
+    0 0 25px rgba(185, 255, 53, 0.08),
+    inset 0 0 25px rgba(185, 255, 53, 0.05);
+}
+
+.home-emblem::before,
+.home-emblem::after {
+  position: absolute;
+  content: "";
+  border: 1px solid rgba(185, 255, 53, 0.55);
+  transform: rotate(45deg);
+}
+
+.home-emblem::before {
+  inset: 17px;
+}
+
+.home-emblem::after {
+  inset: 31px;
+  border-color: rgba(191, 200, 198, 0.65);
+  transform: rotate(0deg);
+}
+
+.home-eyebrow {
+  margin: 0 0 20px;
+  color: var(--acid-green);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+
+.home-content h1 {
+  margin: 0;
+  color: var(--neon-white);
+  font-family: var(--font-display);
+  font-size: clamp(2.3rem, 9vw, 4rem);
+  font-weight: 500;
+  line-height: 1.22;
+  letter-spacing: 0.055em;
+  text-shadow: 0 0 30px rgba(185, 255, 53, 0.12);
+}
+
+.home-tagline {
+  margin: 24px 0 0;
+  color: var(--chrome);
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  letter-spacing: 0.16em;
+}
+
+#app-status {
+  margin-top: 46px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+}
+
+@keyframes home-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (orientation: landscape) and (min-width: 700px) {
+  .screen-home {
+    padding: 24px;
+  }
+
+  .home-emblem {
+    width: 88px;
+    height: 88px;
+    margin-bottom: 20px;
+  }
+
+  .home-emblem::before {
+    inset: 13px;
+  }
+
+  .home-emblem::after {
+    inset: 25px;
+  }
+
+  .home-tagline {
+    margin-top: 14px;
+  }
+
+  #app-status {
+    margin-top: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
