@@ -2,10 +2,10 @@ import { getAllRecords } from "./database.js";
 import { getSetup } from "./setup.js";
 
 const PACK_PATHS = {
-  classic: "../data/packs/classic.json",
-  unfiltered: "../data/packs/unfiltered.json",
-  intimate: "../data/packs/intimate.json",
-  wildcard: "../data/packs/wildcard.json"
+  classic: "./data/packs/classic.json",
+  unfiltered: "./data/packs/unfiltered.json",
+  intimate: "./data/packs/intimate.json",
+  wildcard: "./data/packs/wildcard.json"
 };
 
 const VALID_TYPES = ["truth", "dare"];
