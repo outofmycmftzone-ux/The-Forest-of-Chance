@@ -19,6 +19,49 @@ const VALID_BOUNDARIES = [
   "groupChallenges"
 ];
 
+const PLACEHOLDER_PROMPTS = {
+  truth: [
+    {
+      id: "placeholder_truth_1",
+      type: "truth",
+      text: "What's a small thing that reliably makes your day better?",
+      requirements: {}
+    },
+    {
+      id: "placeholder_truth_2",
+      type: "truth",
+      text: "What's something you've always wanted to try but haven't yet?",
+      requirements: {}
+    },
+    {
+      id: "placeholder_truth_3",
+      type: "truth",
+      text: "What's a moment from your life that still makes you laugh?",
+      requirements: {}
+    }
+  ],
+  dare: [
+    {
+      id: "placeholder_dare_1",
+      type: "dare",
+      text: "Give another player a genuine compliment.",
+      requirements: {}
+    },
+    {
+      id: "placeholder_dare_2",
+      type: "dare",
+      text: "Invent a dramatic title for yourself and announce it to the group.",
+      requirements: {}
+    },
+    {
+      id: "placeholder_dare_3",
+      type: "dare",
+      text: "Describe your day as though you were narrating an epic adventure.",
+      requirements: {}
+    }
+  ]
+};
+
 const packCache = new Map();
 
 function normalizeRequirements(requirements = {}) {
@@ -296,10 +339,25 @@ export async function getPromptDeck(type) {
     }));
   });
 
-  return [
+  const availablePrompts = [
     ...officialPrompts,
     ...customPrompts
   ];
+
+  if (availablePrompts.length > 0) {
+    return availablePrompts;
+  }
+
+  return validatePromptCollection(
+    PLACEHOLDER_PROMPTS[type],
+    { type }
+  ).map(prompt => ({
+    ...prompt,
+    isCustom: true,
+    isPlaceholder: true,
+    packId: null,
+    selectionWeight: 1
+  }));
 }
 
 export function getPromptSelectionWeight(prompt) {
