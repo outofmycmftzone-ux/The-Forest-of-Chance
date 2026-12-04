@@ -1,68 +1,89 @@
 
-const PLAYER_COOLDOWN_TURNS = 3;
-
-function secureRandomInteger(maximum) {
-  if (!Number.isSafeInteger(maximum) || maximum < 1) {
-    throw new Error("A positive maximum is required.");
+function randomInteger(maxExclusive) {
+  if (!Number.isSafeInteger(maxExclusive) || maxExclusive <= 0) {
+    throw new Error("A positive integer range is required.");
   }
 
-  if (!globalThis.crypto?.getRandomValues) {
-    throw new Error("Secure random number generation is unavailable.");
+  const cryptoObject = globalThis.crypto;
+
+  if (!cryptoObject?.getRandomValues) {
+    throw new Error("Secure random selection is unavailable.");
   }
 
   const range = 0x100000000;
-  const limit = range - (range % maximum);
+  const limit = range - (range % maxExclusive);
   const values = new Uint32Array(1);
 
   let value;
 
   do {
-    crypto.getRandomValues(values);
+    cryptoObject.getRandomValues(values);
     value = values[0];
   } while (value >= limit);
 
-  return value % maximum;
-}
-
-function getLastSelectedTurn(player, playerCooldowns) {
-  const cooldown = playerCooldowns?.[player.id];
-
-  if (typeof cooldown === "number") {
-    return cooldown;
-  }
-
-  if (Number.isInteger(cooldown?.lastSelectedTurn)) {
-    return cooldown.lastSelectedTurn;
-  }
-
-  return null;
+  return value % maxExclusive;
 }
 
 export function selectRandomItem(items) {
   if (!Array.isArray(items) || items.length === 0) {
-    return null;
+    throw new Error("There are no eligible options to select.");
   }
 
-  return items[secureRandomInteger(items.length)];
+  return items[randomInteger(items.length)];
 }
 
 export function shuffleItems(items) {
   if (!Array.isArray(items)) {
-    throw new Error("Shuffle requires an array.");
+    throw new Error("A list is required.");
   }
 
   const shuffled = [...items];
 
   for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = secureRandomInteger(i + 1);
-
-    [shuffled[i], shuffled[j]] = [
-      shuffled[j],
-      shuffled[i]
-    ];
+    const j = randomInteger(i + 1);
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
 
   return shuffled;
+}
+
+export function selectWeightedItem(items, getWeight = item => item?.selectionWeight ?? 1) {
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new Error("There are no eligible options to select.");
+  }
+
+  const weighted = items.map(item => {
+    const weight = Number(getWeight(item));
+
+    if (!Number.isFinite(weight) || weight <= 0) {
+      throw new Error("Every selection weight must be positive.");
+    }
+
+    return { item, weight };
+  });
+
+  const totalWeight = weighted.reduce(
+    (total, entry) => total + entry.weight,
+    0
+  );
+
+  if (!Number.isFinite(totalWeight) || totalWeight <= 0) {
+    throw new Error("The total selection weight is invalid.");
+  }
+
+  const target = (randomInteger(0x100000000) / 0x100000000) * totalWeight;
+
+  let cumulativeWeight = 0;
+
+  for (const entry of weighted) {
+    cumulativeWeight += entry.weight;
+
+    if (target < cumulativeWeight) {
+      return entry.item;
+    }
+  }
+
+  return weighted[weighted.length - 1].item;
 }
 
 export function getPlayersOutsideCooldown(
@@ -75,19 +96,19 @@ export function getPlayersOutsideCooldown(
   }
 
   return players.filter(player => {
-    const lastSelectedTurn = getLastSelectedTurn(
-      player,
-      playerCooldowns
-    );
+    const cooldown = playerCooldowns[player.id];
 
-    if (lastSelectedTurn === null) {
+    if (!cooldown) {
       return true;
     }
 
-    return (
-      completedTurns - lastSelectedTurn >=
-      PLAYER_COOLDOWN_TURNS
-    );
+    const lastSelectedTurn = Number(cooldown.lastSelectedTurn);
+
+    if (!Number.isFinite(lastSelectedTurn)) {
+      return true;
+    }
+
+    return completedTurns - lastSelectedTurn >= 3;
   });
 }
 
@@ -97,67 +118,38 @@ export function selectRandomPlayer(
   completedTurns = 0
 ) {
   if (!Array.isArray(players) || players.length === 0) {
-    return null;
+    throw new Error("There are no eligible players.");
   }
 
-  if (!Number.isInteger(completedTurns) || completedTurns < 0) {
-    throw new Error("Completed turns must be a non-negative integer.");
-  }
-
-  const availablePlayers = getPlayersOutsideCooldown(
+  const available = getPlayersOutsideCooldown(
     players,
     playerCooldowns,
     completedTurns
   );
 
-  if (availablePlayers.length > 0) {
-    return selectRandomItem(availablePlayers);
+  if (available.length > 0) {
+    return selectRandomItem(available);
   }
 
-  const oldestSelection = Math.min(
+  const oldestTurn = Math.min(
     ...players.map(player => {
-      return getLastSelectedTurn(player, playerCooldowns) ?? -1;
+      const value = Number(
+        playerCooldowns[player.id]?.lastSelectedTurn
+      );
+
+      return Number.isFinite(value) ? value : -1;
     })
   );
 
-  const fallbackPlayers = players.filter(player => {
-    return (
-      (getLastSelectedTurn(player, playerCooldowns) ?? -1) ===
-      oldestSelection
+  const oldestPlayers = players.filter(player => {
+    const value = Number(
+      playerCooldowns[player.id]?.lastSelectedTurn
     );
+
+    return (Number.isFinite(value) ? value : -1) === oldestTurn;
   });
 
-  return selectRandomItem(fallbackPlayers);
-}
-
-export function selectRandomPrompt(
-  prompts,
-  options = {}
-) {
-  if (!Array.isArray(prompts) || prompts.length === 0) {
-    return null;
-  }
-
-  const {
-    excludedPromptIds = [],
-    allowedPromptIds = null
-  } = options;
-
-  const excluded = new Set(excludedPromptIds);
-
-  let candidates = prompts.filter(prompt =>
-    prompt?.id && !excluded.has(prompt.id)
-  );
-
-  if (Array.isArray(allowedPromptIds)) {
-    const allowed = new Set(allowedPromptIds);
-
-    candidates = candidates.filter(prompt =>
-      allowed.has(prompt.id)
-    );
-  }
-
-  return selectRandomItem(candidates);
+  return selectRandomItem(oldestPlayers);
 }
 
 export function selectRandomParticipants(
@@ -166,42 +158,36 @@ export function selectRandomParticipants(
   maximum
 ) {
   if (!Array.isArray(candidates)) {
-    throw new Error("Participant candidates must be an array.");
+    throw new Error("A participant list is required.");
   }
 
   if (
-    !Number.isInteger(minimum) ||
-    !Number.isInteger(maximum) ||
+    !Number.isSafeInteger(minimum) ||
+    !Number.isSafeInteger(maximum) ||
     minimum < 0 ||
     maximum < minimum
   ) {
-    throw new Error("Invalid participant selection limits.");
+    throw new Error("Participant limits are invalid.");
   }
 
   const uniqueCandidates = [
     ...new Map(
       candidates
-        .filter(player => player?.id)
-        .map(player => [player.id, player])
+        .filter(candidate => candidate?.id)
+        .map(candidate => [candidate.id, candidate])
     ).values()
   ];
 
   if (uniqueCandidates.length < minimum) {
-    return null;
+    throw new Error("There are not enough eligible participants.");
   }
 
-  const upperLimit = Math.min(
-    maximum,
-    uniqueCandidates.length
-  );
-
-  const count = minimum + secureRandomInteger(
-    upperLimit - minimum + 1
-  );
+  const upperLimit = Math.min(maximum, uniqueCandidates.length);
+  const count = minimum + randomInteger(upperLimit - minimum + 1);
 
   return shuffleItems(uniqueCandidates).slice(0, count);
 }
 
 export function getPlayerCooldownLength() {
-  return PLAYER_COOLDOWN_TURNS;
+  return 3;
 }
