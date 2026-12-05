@@ -1,3 +1,4 @@
+const SELECTION_CYCLE_KEY = "__selectionCycle";
 
 function randomInteger(maxExclusive) {
   if (!Number.isSafeInteger(maxExclusive) || maxExclusive <= 0) {
@@ -47,7 +48,10 @@ export function shuffleItems(items) {
   return shuffled;
 }
 
-export function selectWeightedItem(items, getWeight = item => item?.selectionWeight ?? 1) {
+export function selectWeightedItem(
+  items,
+  getWeight = item => item?.selectionWeight ?? 1
+) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error("There are no eligible options to select.");
   }
@@ -71,7 +75,8 @@ export function selectWeightedItem(items, getWeight = item => item?.selectionWei
     throw new Error("The total selection weight is invalid.");
   }
 
-  const target = (randomInteger(0x100000000) / 0x100000000) * totalWeight;
+  const target =
+    (randomInteger(0x100000000) / 0x100000000) * totalWeight;
 
   let cumulativeWeight = 0;
 
@@ -112,6 +117,31 @@ export function getPlayersOutsideCooldown(
   });
 }
 
+function getSelectionCycle(playerCooldowns) {
+  const cycle = playerCooldowns[SELECTION_CYCLE_KEY];
+
+  if (
+    !cycle ||
+    !Array.isArray(cycle.playerIds) ||
+    !Array.isArray(cycle.remainingPlayerIds)
+  ) {
+    return null;
+  }
+
+  return cycle;
+}
+
+function createSelectionCycle(players) {
+  const playerIds = [
+    ...new Set(players.map(player => player.id))
+  ];
+
+  return {
+    playerIds,
+    remainingPlayerIds: shuffleItems(playerIds)
+  };
+}
+
 export function selectRandomPlayer(
   players,
   playerCooldowns = {},
@@ -127,27 +157,62 @@ export function selectRandomPlayer(
     completedTurns
   );
 
-  // Respect cooldowns first, then favor players who have gone longest
-  // without a turn. Randomize only among equally recent candidates.
-  const pool = available.length > 0 ? available : players;
+  const cooldownPool = available.length > 0 ? available : players;
+  const eligibleIds = new Set(players.map(player => player.id));
 
-  const lastSelectedTurn = player => {
-    const value = Number(
-      playerCooldowns[player.id]?.lastSelectedTurn
+  let cycle = getSelectionCycle(playerCooldowns);
+
+  if (!cycle || cycle.remainingPlayerIds.length === 0) {
+    cycle = createSelectionCycle(players);
+  } else {
+    // Keep the current cycle intact, but add any newly eligible players.
+    const knownIds = new Set(cycle.playerIds);
+
+    for (const player of players) {
+      if (!knownIds.has(player.id)) {
+        cycle.playerIds.push(player.id);
+        cycle.remainingPlayerIds.push(player.id);
+        knownIds.add(player.id);
+      }
+    }
+
+    // Remove players who are no longer in the eligible pool.
+    cycle.remainingPlayerIds = cycle.remainingPlayerIds.filter(
+      playerId => eligibleIds.has(playerId)
     );
+  }
 
-    return Number.isFinite(value) ? value : -1;
-  };
-
-  const oldestTurn = Math.min(
-    ...pool.map(lastSelectedTurn)
+  const remainingEligiblePlayers = players.filter(player =>
+    cycle.remainingPlayerIds.includes(player.id)
   );
 
-  const oldestPlayers = pool.filter(
-    player => lastSelectedTurn(player) === oldestTurn
+  const remainingAvailablePlayers = getPlayersOutsideCooldown(
+    remainingEligiblePlayers,
+    playerCooldowns,
+    completedTurns
   );
 
-  return selectRandomItem(oldestPlayers);
+  let selectionPool;
+
+  if (remainingAvailablePlayers.length > 0) {
+    // Prefer players who have not yet had a turn in this cycle.
+    selectionPool = remainingAvailablePlayers;
+  } else {
+    // If the remaining cycle players are cooling down, choose any
+    // available player rather than getting stuck.
+    selectionPool = cooldownPool;
+  }
+
+  const selectedPlayer = selectRandomItem(selectionPool);
+
+  // Remove the selected player from this cycle if they are in it.
+  cycle.remainingPlayerIds = cycle.remainingPlayerIds.filter(
+    playerId => playerId !== selectedPlayer.id
+  );
+
+  playerCooldowns[SELECTION_CYCLE_KEY] = cycle;
+
+  return selectedPlayer;
 }
 
 export function selectRandomParticipants(
@@ -181,7 +246,8 @@ export function selectRandomParticipants(
   }
 
   const upperLimit = Math.min(maximum, uniqueCandidates.length);
-  const count = minimum + randomInteger(upperLimit - minimum + 1);
+  const count =
+    minimum + randomInteger(upperLimit - minimum + 1);
 
   return shuffleItems(uniqueCandidates).slice(0, count);
 }
