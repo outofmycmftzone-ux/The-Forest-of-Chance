@@ -1,4 +1,3 @@
-
 import { getSetup } from "./setup.js";
 import { getPresentPlayers } from "./players.js";
 import { getPromptDeck } from "./prompts.js";
@@ -9,6 +8,13 @@ const VALID_BOUNDARIES = [
   "privateChallenges",
   "groupChallenges"
 ];
+
+const VALID_CONSENT_CATEGORIES = new Set([
+  "ordinary",
+  "intimate",
+  "flirty",
+  "sexual"
+]);
 
 function getRequirements(prompt) {
   return prompt?.requirements || {};
@@ -23,6 +29,34 @@ function getAdditionalRequirements(prompt) {
     selection: additional.selection ?? "none",
     allowAssignedPartners: Boolean(additional.allowAssignedPartners)
   };
+}
+
+function getPromptConsentCategory(prompt) {
+  if (typeof prompt?.consentCategory === "string") {
+    return prompt.consentCategory;
+  }
+
+  // Existing intimate-pack prompts are treated as intimate until explicitly
+  // categorized as flirty or sexual. Other existing prompts remain ordinary.
+  return prompt?.packId === "intimate" ? "intimate" : "ordinary";
+}
+
+export function playerHasPromptConsent(player, prompt) {
+  if (!player || !prompt) {
+    return false;
+  }
+
+  const category = getPromptConsentCategory(prompt);
+
+  if (!VALID_CONSENT_CATEGORIES.has(category)) {
+    return false;
+  }
+
+  if (category === "ordinary") {
+    return true;
+  }
+
+  return player.consent?.[category] === true;
 }
 
 function isIntimatePrompt(prompt) {
@@ -194,7 +228,7 @@ export function getEligibleAdditionalParticipants(
       return false;
     }
 
-    return true;
+    return playerHasPromptConsent(candidate, prompt);
   });
 }
 
@@ -209,17 +243,26 @@ export function isPromptEligibleForPlayer(
     return false;
   }
 
+  if (!playerHasPromptConsent(player, prompt)) {
+    return false;
+  }
+
   if (!areBoundariesSatisfied(prompt, normalized)) {
     return false;
   }
 
   const requirements = getRequirements(prompt);
 
-  if (
-    requirements.partnerRequired &&
-    !isPartnerEligible(player, normalized)
-  ) {
-    return false;
+  if (requirements.partnerRequired) {
+    if (!isPartnerEligible(player, normalized)) {
+      return false;
+    }
+
+    const partner = normalized.playersById.get(player.partnerId);
+
+    if (!playerHasPromptConsent(partner, prompt)) {
+      return false;
+    }
   }
 
   const additional = getAdditionalRequirements(prompt);
