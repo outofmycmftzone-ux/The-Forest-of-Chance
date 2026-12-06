@@ -1,4 +1,3 @@
-
 import {
   initializeInterface,
   destroyInterface,
@@ -26,7 +25,9 @@ import {
   getPlayers,
   getPresentPlayers,
   createPlayer,
-  removePlayer
+  removePlayer,
+  setPlayerPartner,
+  setPlayerConsent
 } from "./players.js";
 
 import {
@@ -119,6 +120,13 @@ async function refreshPlayerRoster() {
     '[data-action="start-game"]'
   );
 
+  const locked = state.activeSessionExists;
+  const consentCategories = [
+    ["intimate", "Intimate"],
+    ["flirty", "Flirty / Romantic"],
+    ["sexual", "Sexual"]
+  ];
+
   if (count) {
     count.textContent =
       `${players.length} player${players.length === 1 ? "" : "s"}`;
@@ -134,10 +142,19 @@ async function refreshPlayerRoster() {
       roster.append(empty);
     } else {
       players.forEach(player => {
-        const row = document.createElement("div");
+        const row = document.createElement("section");
         row.className = "setup-player-row";
+        row.style.display = "grid";
+        row.style.gap = "0.75rem";
 
-        const name = document.createElement("span");
+        const heading = document.createElement("div");
+        heading.className = "setup-player-heading";
+        heading.style.display = "flex";
+        heading.style.alignItems = "center";
+        heading.style.justifyContent = "space-between";
+        heading.style.gap = "1rem";
+
+        const name = document.createElement("strong");
         name.textContent = player.name;
 
         const removeButton = document.createElement("button");
@@ -146,9 +163,91 @@ async function refreshPlayerRoster() {
         removeButton.dataset.action = "remove-player";
         removeButton.dataset.playerId = player.id;
         removeButton.textContent = "Remove";
-        removeButton.disabled = state.activeSessionExists;
+        removeButton.disabled = locked;
 
-        row.append(name, removeButton);
+        heading.append(name, removeButton);
+
+        const partnerLabel = document.createElement("label");
+        partnerLabel.className = "player-partner-control";
+        partnerLabel.style.display = "grid";
+        partnerLabel.style.gap = "0.35rem";
+        partnerLabel.textContent = "Assigned partner";
+
+        const partnerSelect = document.createElement("select");
+        partnerSelect.dataset.playerSetting = "";
+        partnerSelect.dataset.playerId = player.id;
+        partnerSelect.dataset.setting = "partnerId";
+        partnerSelect.setAttribute(
+          "aria-label",
+          `Assigned partner for ${player.name}`
+        );
+        partnerSelect.disabled = locked;
+        partnerSelect.style.width = "100%";
+
+        const noPartner = document.createElement("option");
+        noPartner.value = "";
+        noPartner.textContent = "No assigned partner";
+        partnerSelect.append(noPartner);
+
+        players
+          .filter(candidate => candidate.id !== player.id)
+          .forEach(candidate => {
+            const option = document.createElement("option");
+            option.value = candidate.id;
+            option.textContent = candidate.name;
+            partnerSelect.append(option);
+          });
+
+        partnerSelect.value = player.partnerId || "";
+        partnerLabel.append(partnerSelect);
+
+        const consentGroup = document.createElement("fieldset");
+        consentGroup.className = "player-consent-controls";
+        consentGroup.style.display = "flex";
+        consentGroup.style.flexWrap = "wrap";
+        consentGroup.style.gap = "0.75rem 1rem";
+        consentGroup.style.margin = "0";
+        consentGroup.style.padding = "0.75rem";
+
+        const consentLegend = document.createElement("legend");
+        consentLegend.textContent = "Consent for sensitive categories";
+        consentGroup.append(consentLegend);
+
+        consentCategories.forEach(([category, labelText]) => {
+          const label = document.createElement("label");
+          label.className = "player-consent-option";
+          label.style.display = "inline-flex";
+          label.style.alignItems = "center";
+          label.style.gap = "0.4rem";
+
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.dataset.playerSetting = "";
+          checkbox.dataset.playerId = player.id;
+          checkbox.dataset.setting = category;
+          checkbox.checked = player.consent?.[category] === true;
+          checkbox.disabled = locked;
+          checkbox.setAttribute(
+            "aria-label",
+            `${labelText} consent for ${player.name}`
+          );
+
+          const text = document.createElement("span");
+          text.textContent = labelText;
+
+          label.append(checkbox, text);
+          consentGroup.append(label);
+        });
+
+        const hint = document.createElement("p");
+        hint.className = "player-consent-hint";
+        hint.style.margin = "0";
+        hint.style.fontSize = "0.875rem";
+        hint.style.opacity = "0.8";
+        hint.textContent =
+          "Each participant must opt in before a sensitive challenge can include them.";
+
+        row.append(heading, partnerLabel, consentGroup, hint);
         roster.append(row);
       });
     }
@@ -666,6 +765,33 @@ async function dispatchAction(action, details) {
     case "remove-player":
       await deletePlayer(details);
       break;
+
+    case "player-setting-change": {
+      if (state.activeSessionExists) {
+        updateSetupStatus(
+          "Player settings cannot be changed during an active game."
+        );
+        await refreshPlayerRoster();
+        return;
+      }
+
+      const playerId = details.playerId;
+      const setting = details.setting;
+
+      if (!playerId || !setting) return;
+
+      if (setting === "partnerId") {
+        await setPlayerPartner(playerId, details.value || null);
+      } else if (["intimate", "flirty", "sexual"].includes(setting)) {
+        await setPlayerConsent(playerId, setting, details.value === true);
+      } else {
+        return;
+      }
+
+      await refreshPlayerRoster();
+      updateSetupStatus("Player settings updated.");
+      break;
+    }
 
     case "start-game":
       await startGame();
