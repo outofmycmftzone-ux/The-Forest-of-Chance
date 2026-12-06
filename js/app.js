@@ -69,6 +69,7 @@ let serviceWorkerRegistration = null;
 let controllerChangeHandler = null;
 let visibilityChangeHandler = null;
 let rosterPhotoUrls = [];
+let turnPhotoUrl = null;
 
 function updateStatus(message) {
   setStatus(message, "#app-status");
@@ -114,6 +115,30 @@ function clearTimers() {
   }
 
   setBottleSpinning(false);
+}
+
+async function renderTurnPlayer(player) {
+  if (turnPhotoUrl) {
+    URL.revokeObjectURL(turnPhotoUrl);
+    turnPhotoUrl = null;
+  }
+
+  let photoUrl = null;
+
+  if (player?.photoId) {
+    try {
+      const blob = await getPlayerPhoto(player.id);
+
+      if (blob) {
+        turnPhotoUrl = URL.createObjectURL(blob);
+        photoUrl = turnPhotoUrl;
+      }
+    } catch (error) {
+      console.warn("Unable to load turn player photo:", error);
+    }
+  }
+
+  renderPlayerReveal({ ...player, photoUrl });
 }
 
 async function refreshPlayerRoster() {
@@ -436,7 +461,7 @@ async function checkSavedGame() {
   }
 }
 
-function showSelectedPlayer(player, turn, spin = false) {
+async function showSelectedPlayer(player, turn, spin = false) {
   if (!player || !turn) {
     throw new Error("The selected player could not be loaded.");
   }
@@ -450,14 +475,14 @@ function showSelectedPlayer(player, turn, spin = false) {
 
   if (!spin) {
     setBottleSpinning(false);
-    renderPlayerReveal(player);
+    await renderTurnPlayer(player);
     renderChallengeTypeSelection();
     return;
   }
 
   setBottleSpinning(true);
 
-  state.spinTimer = window.setTimeout(() => {
+  state.spinTimer = window.setTimeout(async () => {
     state.spinTimer = null;
 
     if (state.endGameBusy) {
@@ -466,18 +491,18 @@ function showSelectedPlayer(player, turn, spin = false) {
     }
 
     setBottleSpinning(false);
-    renderPlayerReveal(player);
+    await renderTurnPlayer(player);
     renderChallengeTypeSelection();
   }, 3000);
 }
 
-function showPresentedChallenge(result) {
+async function showPresentedChallenge(result) {
   if (!result?.prompt || !result?.player) {
     throw new Error("The selected challenge could not be displayed.");
   }
 
   clearTimers();
-  renderPlayerReveal(result.player);
+  await renderTurnPlayer(result.player);
   renderTurnIndicator(result.turn.turnNumber, result.player.name);
   renderChallenge(
     result.prompt,
@@ -497,7 +522,7 @@ async function presentSelectedPrompt(prompt) {
 
   if (!needsParticipants) {
     const result = await presentChallenge(prompt);
-    showPresentedChallenge(result);
+    await showPresentedChallenge(result);
     return;
   }
 
@@ -532,7 +557,7 @@ async function startNextTurn() {
   setResumeAvailable(true);
   updateSetupSessionControls();
 
-  showSelectedPlayer(result.player, result.turn, true);
+  await showSelectedPlayer(result.player, result.turn, true);
 }
 
 async function restoreCurrentGame() {
@@ -566,7 +591,7 @@ async function restoreCurrentGame() {
   }
 
   clearTimers();
-  renderPlayerReveal(current.player);
+  await renderTurnPlayer(current.player);
   renderTurnIndicator(turn.turnNumber, current.player.name);
 
   if (turn.phase === "player-selected") {
@@ -587,12 +612,12 @@ async function restoreCurrentGame() {
 
   if (turn.phase === "ready-to-present") {
     const result = await presentChallenge(current.prompt);
-    showPresentedChallenge(result);
+    await showPresentedChallenge(result);
     return true;
   }
 
   if (turn.phase === "presented") {
-    showPresentedChallenge(current);
+    await showPresentedChallenge(current);
     return true;
   }
 
@@ -727,7 +752,7 @@ async function confirmSelectedParticipants() {
   }
 
   const result = await presentChallenge(current.prompt);
-  showPresentedChallenge(result);
+  await showPresentedChallenge(result);
 }
 
 async function finishTurn(result) {
@@ -1096,6 +1121,11 @@ export function shutdownApp() {
   document.removeEventListener("change", handlePlayerPhotoUpload);
   rosterPhotoUrls.forEach(url => URL.revokeObjectURL(url));
   rosterPhotoUrls = [];
+
+  if (turnPhotoUrl) {
+    URL.revokeObjectURL(turnPhotoUrl);
+    turnPhotoUrl = null;
+  }
 
   state.initialized = false;
 }
