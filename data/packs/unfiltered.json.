@@ -1,9 +1,289 @@
-
 {
   "id": "unfiltered",
   "name": "Unfiltered",
   "version": 1,
-  "description": "Bolder, cheekier and more outrageous challenges with adult humour, daring questions and unpredictable party energy.",
-  "truths": [],
-  "dares": []
+  "truths": [
+    {
+      "id": "unfiltered_truth_01",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s the most self-serving thing you’ve done and successfully convinced yourself was reasonable?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_02",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s a first impression you’ve had of someone here that you later had to revise?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_03",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s something you judge people for even though you know it’s unfair?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_04",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "When have you acted confident while privately having absolutely no idea what you were doing?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_05",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s a truth about yourself that took you an embarrassingly long time to admit?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_06",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s the most ridiculous thing you’ve done to avoid admitting you were wrong?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_07",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s a quality you’re proud of that can also make you difficult to deal with?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_08",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s the most awkward attempt you’ve made to impress someone?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_09",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s a small way you’ve been hypocritical lately?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_10",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s something you’ve exaggerated about yourself because the real version sounded less impressive?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_11",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s a moment when you realized you were the one making a situation awkward?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_12",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s a social rule you break because you think it shouldn’t apply to you?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_13",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s the most immature reaction you’ve had to a perfectly reasonable criticism?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_14",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s something you’ve done mainly because you wanted someone to notice?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_15",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s an excuse you use so often that you’ve started believing it yourself?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_16",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s the most embarrassing thing you’ve done while trying to seem unbothered?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_17",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s a completely ordinary thing you’re weirdly secretive about?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_18",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s something you’re convinced people notice about you more than they actually do?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_19",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s the most uncomfortable compliment you’ve ever received, and why did it get to you?",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_truth_20",
+      "type": "truth",
+      "packId": "unfiltered",
+      "text": "What’s one thing you’d be relieved to stop pretending you’re good at?",
+      "requirements": {}
+    }
+  ],
+  "dares": [
+    {
+      "id": "unfiltered_dare_01",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Act out a person realizing halfway through a confident story that they are the villain in it. Let the realization happen on your face.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_02",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Perform a painfully awkward attempt to join a conversation that has clearly moved on without you.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_03",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Act out someone pretending to recognize a person who definitely recognizes them. The group decides how the scene ends.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_04",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Reenact your most embarrassing attempt to impress someone. Make the confidence bigger than the actual accomplishment.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_05",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Act out receiving feedback you know is fair while trying desperately to look like you’re taking it well.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_06",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Play someone caught in a lie that was so small and pointless they can’t even remember why they told it.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_07",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Act out a person trying to leave a conversation after saying something they immediately regret.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_08",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Perform the full emotional journey of someone realizing they’ve been talking with food stuck in their teeth.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_09",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Act out someone trying to act casual after being caught checking themselves out in a reflective surface.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_10",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Play a person who has just realized they’ve been bragging about something everyone else already knows is unimpressive.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_11",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Act out a very public attempt to recover your dignity after tripping over absolutely nothing.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_12",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Choose a player and act out the way you imagine they behave when they’re alone and think nobody can see them. Keep it affectionate, not cruel.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_13",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Act out someone trying to look sophisticated while struggling with an extremely simple task.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_14",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Perform a silent scene where you realize you’ve accidentally insulted someone and are trying to undo it with increasingly desperate gestures.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_15",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Act out someone who has been caught practicing an argument in the mirror—and then has to explain themselves without words.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_16",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Play someone trying to look like they belong at an event where they clearly have no idea what’s happening.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_17",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Act out someone who has just realized they’ve been confidently telling a story to the person it happened to.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_18",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Perform a scene where you’re trying to hide that you’ve forgotten what you were about to say, while everyone waits.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_19",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Act out a person attempting to apologize while every gesture accidentally makes the situation worse.",
+      "requirements": {}
+    },
+    {
+      "id": "unfiltered_dare_20",
+      "type": "dare",
+      "packId": "unfiltered",
+      "text": "Play someone who has just realized they’ve been waving at the wrong person. Commit to the entire recovery attempt.",
+      "requirements": {}
+    }
+  ]
 }
