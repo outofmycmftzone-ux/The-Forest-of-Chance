@@ -216,8 +216,12 @@ async function refreshPlayerRoster() {
         const photoInput = document.createElement("input");
         photoInput.type = "file";
         photoInput.accept = "image/*";
+        photoInput.setAttribute("capture", "user");
         photoInput.dataset.playerPhotoUpload = player.id;
-        photoInput.setAttribute("aria-label", `Upload a photo for ${player.name}`);
+        photoInput.setAttribute(
+          "aria-label",
+          `Upload a photo for ${player.name}`
+        );
         photoInput.disabled = locked;
 
         const photoLabel = document.createElement("label");
