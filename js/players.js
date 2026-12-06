@@ -63,6 +63,7 @@ function normalizePlayer(player) {
 
   return {
     ...player,
+    isPresent: player.isPresent !== false,
     consent: normalizeConsent(player.consent)
   };
 }
@@ -346,7 +347,7 @@ export async function setPlayerPartner(playerId, partnerId) {
             oldPartner.partnerId === player.id
               ? null
               : oldPartner.partnerId,
-          updatedAt: timestamp
+          updatedAt: Date.now()
         }
       : null
   };
