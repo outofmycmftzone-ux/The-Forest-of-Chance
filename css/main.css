@@ -1341,3 +1341,80 @@ input[type="text"]::placeholder {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Player photos */
+.setup-player-row {
+  display: grid;
+  gap: 0.85rem;
+  padding: 14px;
+}
+
+.setup-player-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.setup-player-photo,
+.setup-player-photo-placeholder {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border: 1px solid rgba(185, 255, 53, 0.35);
+  border-radius: 50%;
+  object-fit: cover;
+  background: radial-gradient(circle, rgba(18, 63, 50, 0.75), rgba(7, 17, 12, 0.95));
+}
+
+.setup-player-photo-placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--acid-green);
+  font-size: 1.4rem;
+}
+
+.setup-player-identity {
+  min-width: 0;
+  flex: 1 1 100px;
+}
+
+.setup-player-identity strong {
+  overflow-wrap: anywhere;
+}
+
+.setup-player-photo-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.player-photo-upload {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  cursor: pointer;
+}
+
+.player-photo-upload input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.player-photo-upload:focus-within {
+  outline: 2px solid var(--acid-green);
+  outline-offset: 3px;
+}
+
+.setup-player-row > label,
+.setup-player-row > fieldset,
+.setup-player-row > p {
+  min-width: 0;
+}
