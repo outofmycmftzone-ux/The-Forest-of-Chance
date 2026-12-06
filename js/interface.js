@@ -1,4 +1,3 @@
-
 const state = {
   currentScreen: "home",
   initialized: false,
@@ -27,7 +26,7 @@ function setText(selector, value, root = document) {
 }
 
 function setHidden(selector, hidden, root = document) {
-  const element = getElement(selector, root);
+  const element = getElement(selector);
 
   if (element) {
     element.hidden = Boolean(hidden);
@@ -37,7 +36,7 @@ function setHidden(selector, hidden, root = document) {
 }
 
 function setDisabled(selector, disabled, root = document) {
-  const element = getElement(selector, root);
+  const element = getElement(selector);
 
   if (element) {
     element.disabled = Boolean(disabled);
@@ -536,6 +535,36 @@ function handleDocumentClick(event) {
 
 function handleDocumentChange(event) {
   const control = event.target;
+
+  if (
+    control instanceof HTMLSelectElement &&
+    control.matches("[data-player-setting]")
+  ) {
+    state.actionHandler?.("player-setting-change", {
+      control,
+      playerId: control.dataset.playerId ?? null,
+      setting: control.dataset.setting ?? null,
+      value: control.value,
+      screen: state.currentScreen
+    });
+
+    return;
+  }
+
+  if (
+    control instanceof HTMLInputElement &&
+    control.matches("[data-player-setting]")
+  ) {
+    state.actionHandler?.("player-setting-change", {
+      control,
+      playerId: control.dataset.playerId ?? null,
+      setting: control.dataset.setting ?? null,
+      value: control.checked,
+      screen: state.currentScreen
+    });
+
+    return;
+  }
 
   if (
     !(control instanceof HTMLInputElement) ||
