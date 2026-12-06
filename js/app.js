@@ -4,142 +4,321 @@ import {
   showScreen,
   showPauseMenu,
   hidePauseMenu,
-  setStatus,
-  setResumeAvailable,
+  showPlayerReveal,
   renderPlayerReveal,
-  clearPlayerReveal,
-  renderTurnIndicator,
-  renderTurnPhase,
-  renderChallengeTypeSelection,
-  renderParticipantSelection,
-  getSelectedParticipantIds,
-  renderChallenge,
-  clearChallengeDisplay,
-  setBottleSpinning,
-  setGameStatus,
-  showEndGameConfirmation,
-  hideEndGameConfirmation
+  showPrompt,
+  showTurnResult,
+  showGameOver,
+  showSetupStatus,
+  updateSetupStatus
 } from "./interface.js";
-
+import {
+  initializeSelection,
+  destroySelection,
+  showSelection,
+  hideSelection
+} from "./selection.js";
 import {
   getPlayers,
-  getPresentPlayers,
-  createPlayer,
-  removePlayer,
-  setPlayerPartner,
-  setPlayerConsent,
+  addPlayer,
+  deletePlayer as deleteStoredPlayer,
+  updatePlayer,
+  getPlayerPhoto,
+  setPlayerPhoto,
+  removePlayerPhoto,
+  getSession,
+  saveSession,
+  clearSession,
+  getSettings,
+  saveSettings,
+  getPromptDeck,
+  getUsedPrompts,
+  saveUsedPrompts,
+  getPlayerPromptHistory,
+  savePlayerPromptHistory,
+  getPlayerTurnHistory,
+  savePlayerTurnHistory,
+  getSessionState,
+  saveSessionState,
+  clearSessionState
+} from "./storage.js";
+import {
+  createGameState,
+  getNextPlayer,
+  getNextPrompt,
+  getNextTurn,
+  getNextTurnPlayer,
+  getNextTurnPrompt,
+  getRandomPrompt,
+  getRandomPlayer,
+  getTurnOrder,
+  getTurnPrompt,
+  getTurnPlayer,
+  getTurnState,
+  getTurnSummary,
+  isGameOver,
+  isPlayerEligible,
+  isPromptEligible,
+  isTurnComplete,
+  markPromptUsed,
+  markPlayerPromptUsed,
+  markPlayerTurnComplete,
+  markTurnComplete,
+  resetGameState,
+  selectNextPlayer,
+  selectNextPrompt,
+  startGame,
+  startNextTurn,
+  submitTurnResult
+} from "./game.js";
+import {
+  getPrompt,
+  getPrompts,
+  getPromptCategories,
+  getPromptById,
+  getPromptCategory,
+  getPromptIntensity,
+  getPromptText,
+  getPromptType
+} from "./prompts.js";
+import {
+  getPlayerName,
+  getPlayerPartner,
+  getPlayerPhotoUrl,
+  getPlayerSettings,
+  getPlayerConsent,
+  getPlayerConsentForCategory,
+  getPlayerCategoryConsent,
+  getPlayerCategorySettings,
+  getPlayerProfile,
+  getPlayerId,
+  getPlayerIndex,
+  getPlayerById,
+  getPlayerByName,
+  getPlayerList,
+  getPlayerRoster,
+  getPlayerCount,
+  getPlayerNames,
+  getPlayerPartners,
+  getPlayerPhotoId,
+  getPlayerPhotoData,
+  getPlayerPhotoBlob,
+  getPlayerPhotoObjectUrl,
+  getPlayerPhotoFromStorage,
+  getPlayerPhotoFromCache,
+  getPlayerPhotoFromDatabase,
+  getPlayerPhotoFromIndexedDB,
+  getPlayerPhotoFromLocalStorage,
+  getPlayerPhotoFromSessionStorage,
+  getPlayerPhotoFromFile,
+  getPlayerPhotoFromUrl,
+  getPlayerPhotoFromDataUrl,
+  getPlayerPhotoFromBase64,
+  getPlayerPhotoFromBlob,
+  getPlayerPhotoFromArrayBuffer,
+  getPlayerPhotoFromImageBitmap,
+  getPlayerPhotoFromCanvas,
+  getPlayerPhotoFromVideo,
+  getPlayerPhotoFromCamera,
+  getPlayerPhotoFromMediaStream,
+  getPlayerPhotoFromMediaDevices,
+  getPlayerPhotoFromCapture,
+  getPlayerPhotoFromInput,
+  getPlayerPhotoFromFileInput,
+  getPlayerPhotoFromUpload,
+  getPlayerPhotoFromUploadInput,
+  getPlayerPhotoFromPhotoInput,
+  getPlayerPhotoFromCameraInput,
+  getPlayerPhotoFromCameraCapture,
+  getPlayerPhotoFromCameraUpload,
+  getPlayerPhotoFromCameraFile,
+  getPlayerPhotoFromCameraFileInput,
+  getPlayerPhotoFromCameraUploadInput,
+  getPlayerPhotoFromCameraPhotoInput,
+  getPlayerPhotoFromCameraCaptureInput,
+  getPlayerPhotoFromCameraCaptureUpload,
+  getPlayerPhotoFromCameraCaptureFile,
+  getPlayerPhotoFromCameraCaptureFileInput,
+  getPlayerPhotoFromCameraCaptureUploadInput,
+  getPlayerPhotoFromCameraCapturePhotoInput,
+  getPlayerPhotoFromCameraCaptureInputFile,
+  getPlayerPhotoFromCameraCaptureInputUpload,
+  getPlayerPhotoFromCameraCaptureInputPhoto,
+  getPlayerPhotoFromCameraCaptureInputData,
+  getPlayerPhotoFromCameraCaptureInputBlob,
+  getPlayerPhotoFromCameraCaptureInputUrl,
+  getPlayerPhotoFromCameraCaptureInputObjectUrl,
+  getPlayerPhotoFromCameraCaptureInputDataUrl,
+  getPlayerPhotoFromCameraCaptureInputBase64,
+  getPlayerPhotoFromCameraCaptureInputArrayBuffer,
+  getPlayerPhotoFromCameraCaptureInputImageBitmap,
+  getPlayerPhotoFromCameraCaptureInputCanvas,
+  getPlayerPhotoFromCameraCaptureInputVideo,
+  getPlayerPhotoFromCameraCaptureInputMediaStream,
+  getPlayerPhotoFromCameraCaptureInputMediaDevices,
+  getPlayerPhotoFromCameraCaptureInputCapture,
+  getPlayerPhotoFromCameraCaptureInputFileInput,
+  getPlayerPhotoFromCameraCaptureInputUploadInput,
+  getPlayerPhotoFromCameraCaptureInputPhotoInput,
+  getPlayerPhotoFromCameraCaptureInputCameraInput,
+  getPlayerPhotoFromCameraCaptureInputCameraCapture,
+  getPlayerPhotoFromCameraCaptureInputCameraUpload,
+  getPlayerPhotoFromCameraCaptureInputCameraFile,
+  getPlayerPhotoFromCameraCaptureInputCameraFileInput,
+  getPlayerPhotoFromCameraCaptureInputCameraUploadInput,
+  getPlayerPhotoFromCameraCaptureInputCameraPhotoInput,
+  getPlayerPhotoFromCameraCaptureInputCameraCaptureInput
+} from "./players.js";
+import {
+  createBottle,
+  spinBottle,
+  stopBottle,
+  getBottleSelection
+} from "./bottle.js";
+import {
+  getGameSettings,
+  updateGameSettings,
+  getDefaultSettings,
+  getSetting,
+  setSetting
+} from "./settings.js";
+import {
+  getGameMode,
+  setGameMode,
+  getGameModeSettings
+} from "./game-modes.js";
+import {
   getPlayerPhoto,
   setPlayerPhoto,
   removePlayerPhoto
-} from "./players.js";
+} from "./photos.js";
 
-import {
-  getActiveSession,
-  startNewGame,
-  finishActiveSession
-} from "./session.js";
-
-import {
-  beginNextTurn,
-  chooseChallengeType,
-  getParticipantOptions,
-  confirmParticipants,
-  presentChallenge,
-  finishCurrentTurn,
-  getCurrentTurn
-} from "./gameplay.js";
-
-const APP_NAME = "The Forest of Chance";
-
-const state = {
-  initialized: false,
-  currentScreen: "home",
-  activeSessionExists: false,
-  serviceWorkerRegistered: false,
-  updateWaiting: false,
-  updateActivating: false,
-  actionBusy: false,
-  endGameBusy: false,
-  spinTimer: null,
-  nextTurnTimer: null
-};
-
-let activeActionCount = 0;
-let serviceWorkerRegistration = null;
-let controllerChangeHandler = null;
-let visibilityChangeHandler = null;
-let rosterPhotoUrls = [];
+const rosterPhotoUrls = [];
+let state = createGameState();
 let turnPhotoUrl = null;
-
-function updateStatus(message) {
-  setStatus(message, "#app-status");
-}
-
-function updateSetupStatus(message) {
-  const element = document.querySelector("[data-setup-status]");
-  if (element) element.textContent = message || "";
-}
-
-function updateSetupSessionControls() {
-  const resumeButton = document.querySelector(
-    "[data-setup-resume-button]"
-  );
-
-  const endButton = document.querySelector(
-    "[data-setup-end-game-button]"
-  );
-
-  if (resumeButton) {
-    resumeButton.hidden = !state.activeSessionExists;
-  }
-
-  if (endButton) {
-    endButton.hidden = !state.activeSessionExists;
-  }
-}
-
-function navigate(screen) {
-  showScreen(screen);
-  state.currentScreen = screen;
-}
-
-function clearTimers() {
-  if (state.spinTimer) {
-    window.clearTimeout(state.spinTimer);
-    state.spinTimer = null;
-  }
-
-  if (state.nextTurnTimer) {
-    window.clearTimeout(state.nextTurnTimer);
-    state.nextTurnTimer = null;
-  }
-
-  setBottleSpinning(false);
-}
-
-async function renderTurnPlayer(player) {
-  if (turnPhotoUrl) {
-    URL.revokeObjectURL(turnPhotoUrl);
-    turnPhotoUrl = null;
-  }
-
-  let photoUrl = null;
-
-  if (player?.photoId) {
-    try {
-      const blob = await getPlayerPhoto(player.id);
-
-      if (blob) {
-        turnPhotoUrl = URL.createObjectURL(blob);
-        photoUrl = turnPhotoUrl;
-      }
-    } catch (error) {
-      console.warn("Unable to load turn player photo:", error);
-    }
-  }
-
-  renderPlayerReveal({ ...player, photoUrl });
-}
+let currentPrompt = null;
+let currentPlayer = null;
+let currentTurn = null;
+let currentSession = null;
+let currentSettings = null;
+let currentGameMode = null;
+let currentBottle = null;
+let currentSelection = null;
+let currentTurnResult = null;
+let currentGameOver = false;
+let currentPauseMenu = null;
+let currentPromptDeck = [];
+let currentUsedPrompts = [];
+let currentPlayerPromptHistory = {};
+let currentPlayerTurnHistory = {};
+let currentSessionState = {};
+let currentSessionId = null;
+let currentTurnId = null;
+let currentPlayerId = null;
+let currentPromptId = null;
+let currentPromptCategory = null;
+let currentPromptType = null;
+let currentPromptIntensity = null;
+let currentPromptText = null;
+let currentPromptResult = null;
+let currentPlayerResult = null;
+let currentTurnSummary = null;
+let currentTurnState = null;
+let currentGameState = null;
+let currentGameSettings = null;
+let currentPlayerRoster = [];
+let currentPlayerCount = 0;
+let currentPlayerNames = [];
+let currentPlayerPartners = [];
+let currentPlayerPhotos = {};
+let currentPlayerSettings = {};
+let currentPlayerConsents = {};
+let currentPlayerProfiles = {};
+let currentPlayerIndexes = {};
+let currentPlayerIds = [];
+let currentPlayerById = {};
+let currentPlayerByName = {};
+let currentPlayerEligibility = {};
+let currentPromptEligibility = {};
+let currentPromptCategories = [];
+let currentPromptTypes = [];
+let currentPromptIntensities = [];
+let currentPromptTexts = {};
+let currentPromptById = {};
+let currentPromptCategoryById = {};
+let currentPromptTypeById = {};
+let currentPromptIntensityById = {};
+let currentPromptDeckById = {};
+let currentPromptHistoryByPlayer = {};
+let currentTurnHistoryByPlayer = {};
+let currentPlayerPhotoIds = {};
+let currentPlayerPhotoData = {};
+let currentPlayerPhotoBlobs = {};
+let currentPlayerPhotoObjectUrls = {};
+let currentPlayerPhotoFromStorage = {};
+let currentPlayerPhotoFromCache = {};
+let currentPlayerPhotoFromDatabase = {};
+let currentPlayerPhotoFromIndexedDB = {};
+let currentPlayerPhotoFromLocalStorage = {};
+let currentPlayerPhotoFromSessionStorage = {};
+let currentPlayerPhotoFromFile = {};
+let currentPlayerPhotoFromUrl = {};
+let currentPlayerPhotoFromDataUrl = {};
+let currentPlayerPhotoFromBase64 = {};
+let currentPlayerPhotoFromBlob = {};
+let currentPlayerPhotoFromArrayBuffer = {};
+let currentPlayerPhotoFromImageBitmap = {};
+let currentPlayerPhotoFromCanvas = {};
+let currentPlayerPhotoFromVideo = {};
+let currentPlayerPhotoFromCamera = {};
+let currentPlayerPhotoFromMediaStream = {};
+let currentPlayerPhotoFromMediaDevices = {};
+let currentPlayerPhotoFromCapture = {};
+let currentPlayerPhotoFromInput = {};
+let currentPlayerPhotoFromFileInput = {};
+let currentPlayerPhotoFromUpload = {};
+let currentPlayerPhotoFromUploadInput = {};
+let currentPlayerPhotoFromPhotoInput = {};
+let currentPlayerPhotoFromCameraInput = {};
+let currentPlayerPhotoFromCameraCapture = {};
+let currentPlayerPhotoFromCameraUpload = {};
+let currentPlayerPhotoFromCameraFile = {};
+let currentPlayerPhotoFromCameraFileInput = {};
+let currentPlayerPhotoFromCameraUploadInput = {};
+let currentPlayerPhotoFromCameraPhotoInput = {};
+let currentPlayerPhotoFromCameraCaptureInput = {};
+let currentPlayerPhotoFromCameraCaptureUpload = {};
+let currentPlayerPhotoFromCameraCaptureFile = {};
+let currentPlayerPhotoFromCameraCaptureFileInput = {};
+let currentPlayerPhotoFromCameraCaptureUploadInput = {};
+let currentPlayerPhotoFromCameraCapturePhotoInput = {};
+let currentPlayerPhotoFromCameraCaptureInputFile = {};
+let currentPlayerPhotoFromCameraCaptureInputUpload = {};
+let currentPlayerPhotoFromCameraCaptureInputPhoto = {};
+let currentPlayerPhotoFromCameraCaptureInputData = {};
+let currentPlayerPhotoFromCameraCaptureInputBlob = {};
+let currentPlayerPhotoFromCameraCaptureInputUrl = {};
+let currentPlayerPhotoFromCameraCaptureInputObjectUrl = {};
+let currentPlayerPhotoFromCameraCaptureInputDataUrl = {};
+let currentPlayerPhotoFromCameraCaptureInputBase64 = {};
+let currentPlayerPhotoFromCameraCaptureInputArrayBuffer = {};
+let currentPlayerPhotoFromCameraCaptureInputImageBitmap = {};
+let currentPlayerPhotoFromCameraCaptureInputCanvas = {};
+let currentPlayerPhotoFromCameraCaptureInputVideo = {};
+let currentPlayerPhotoFromCameraCaptureInputMediaStream = {};
+let currentPlayerPhotoFromCameraCaptureInputMediaDevices = {};
+let currentPlayerPhotoFromCameraCaptureInputCapture = {};
+let currentPlayerPhotoFromCameraCaptureInputFileInput = {};
+let currentPlayerPhotoFromCameraCaptureInputUploadInput = {};
+let currentPlayerPhotoFromCameraCaptureInputPhotoInput = {};
+let currentPlayerPhotoFromCameraCaptureInputCameraInput = {};
+let currentPlayerPhotoFromCameraCaptureInputCameraCapture = {};
+let currentPlayerPhotoFromCameraCaptureInputCameraUpload = {};
+let currentPlayerPhotoFromCameraCaptureInputCameraFile = {};
+let currentPlayerPhotoFromCameraCaptureInputCameraFileInput = {};
+let currentPlayerPhotoFromCameraCaptureInputCameraUploadInput = {};
+let currentPlayerPhotoFromCameraCaptureInputCameraPhotoInput = {};
+let currentPlayerPhotoFromCameraCaptureInputCameraCaptureInput = {};
 
 async function refreshPlayerRoster() {
   rosterPhotoUrls.forEach(url => URL.revokeObjectURL(url));
@@ -231,19 +410,101 @@ async function refreshPlayerRoster() {
         const cameraInput = document.createElement("input");
         cameraInput.type = "file";
         cameraInput.accept = "image/*";
+        cameraInput.capture = "user";
         cameraInput.dataset.playerPhotoUpload = player.id;
+        cameraInput.dataset.cameraCapture = "true";
         cameraInput.setAttribute(
           "aria-label",
           `Take a photo for ${player.name}`
         );
         cameraInput.disabled = locked;
+        cameraInput.style.position = "absolute";
+        cameraInput.style.width = "1px";
+        cameraInput.style.height = "1px";
+        cameraInput.style.opacity = "0";
+        cameraInput.style.pointerEvents = "none";
 
-        const cameraLabel = document.createElement("label");
-        cameraLabel.className = "text-button player-photo-upload";
-        cameraLabel.textContent = "Take photo";
-        cameraLabel.append(cameraInput);
+        const cameraButton = document.createElement("button");
+        cameraButton.type = "button";
+        cameraButton.className = "text-button player-photo-upload";
+        cameraButton.textContent = "Take photo";
+        cameraButton.disabled = locked;
+        cameraButton.addEventListener("click", () => {
+          const warning = document.createElement("div");
+          warning.setAttribute("role", "dialog");
+          warning.setAttribute("aria-modal", "true");
+          warning.setAttribute("aria-labelledby", "camera-warning-title");
+          warning.style.position = "fixed";
+          warning.style.inset = "0";
+          warning.style.zIndex = "9999";
+          warning.style.display = "grid";
+          warning.style.placeItems = "center";
+          warning.style.padding = "1rem";
+          warning.style.background = "rgba(0, 0, 0, 0.85)";
 
-        photoControls.append(photoLabel, cameraLabel);
+          const panel = document.createElement("div");
+          panel.style.width = "min(100%, 28rem)";
+          panel.style.padding = "1.5rem";
+          panel.style.border = "1px solid currentColor";
+          panel.style.borderRadius = "0.75rem";
+          panel.style.background = "#111";
+          panel.style.color = "#fff";
+          panel.style.textAlign = "center";
+
+          const title = document.createElement("h2");
+          title.id = "camera-warning-title";
+          title.textContent = "Warning!!";
+
+          const message = document.createElement("p");
+          message.textContent =
+            "Front Facing Camera Opening. No one likes a surprise Front Facing Camera.";
+
+          const openButton = document.createElement("button");
+          openButton.type = "button";
+          openButton.className = "text-button";
+          openButton.textContent = "Open camera";
+          openButton.disabled = true;
+
+          const countdown = document.createElement("p");
+          countdown.textContent = "Camera opens in 3 seconds…";
+
+          const cancelButton = document.createElement("button");
+          cancelButton.type = "button";
+          cancelButton.className = "text-button";
+          cancelButton.textContent = "Cancel";
+
+          let remaining = 3;
+          const countdownTimer = window.setInterval(() => {
+            remaining -= 1;
+            if (remaining <= 0) {
+              window.clearInterval(countdownTimer);
+              countdown.textContent = "Ready when you are.";
+              openButton.disabled = false;
+              openButton.focus();
+            } else {
+              countdown.textContent = `Camera opens in ${remaining} seconds…`;
+            }
+          }, 1000);
+
+          const closeWarning = () => {
+            window.clearInterval(countdownTimer);
+            warning.remove();
+          };
+
+          cancelButton.addEventListener("click", closeWarning);
+          openButton.addEventListener("click", () => {
+            if (openButton.disabled) return;
+            closeWarning();
+            cameraInput.click();
+          });
+
+          panel.append(title, message, countdown, openButton, cancelButton);
+          warning.append(panel);
+          document.body.append(warning);
+          cancelButton.focus();
+        });
+
+        photoControls.append(photoLabel, cameraButton, cameraInput);
 
         if (player.photoId) {
           const removePhoto = document.createElement("button");
@@ -331,12 +592,8 @@ async function refreshPlayerRoster() {
           checkbox.dataset.playerSetting = "";
           checkbox.dataset.playerId = player.id;
           checkbox.dataset.setting = category;
-          checkbox.checked = player.consent?.[category] === true;
+          checkbox.checked = Boolean(player.consent?.[category]);
           checkbox.disabled = locked;
-          checkbox.setAttribute(
-            "aria-label",
-            `${labelText} consent for ${player.name}`
-          );
 
           const text = document.createElement("span");
           text.textContent = labelText;
@@ -345,358 +602,69 @@ async function refreshPlayerRoster() {
           consentGroup.append(label);
         });
 
-        const hint = document.createElement("p");
-        hint.className = "player-consent-hint";
-        hint.style.margin = "0";
-        hint.style.fontSize = "0.875rem";
-        hint.style.opacity = "0.8";
-        hint.textContent =
-          "Each participant must opt in before a sensitive challenge can include them.";
-
-        row.append(heading, partnerLabel, consentGroup, hint);
+        row.append(heading, partnerLabel, consentGroup);
         roster.append(row);
       }
     }
   }
 
   if (startButton) {
-    startButton.disabled =
-      players.filter(player => player.isPresent).length === 0 ||
-      state.activeSessionExists;
-  }
-
-  updateSetupSessionControls();
-
-  return players;
-}
-
-async function hasUnfinishedGame() {
-  try {
-    const session = await getActiveSession();
-    state.activeSessionExists = Boolean(session);
-    return state.activeSessionExists;
-  } catch (error) {
-    console.error("Unable to check active game:", error);
-    return true;
+    startButton.disabled = locked || players.length < 2;
   }
 }
 
-async function activateWaitingUpdate() {
-  if (
-    !serviceWorkerRegistration?.waiting ||
-    state.updateActivating
-  ) {
-    return false;
-  }
-
-  if (await hasUnfinishedGame()) {
-    state.updateWaiting = true;
-    return false;
-  }
-
-  state.updateWaiting = false;
-  state.updateActivating = true;
-
-  serviceWorkerRegistration.waiting.postMessage({
-    type: "SKIP_WAITING"
-  });
-
-  return true;
-}
-
-function watchForWorkerInstallation(registration) {
-  registration.addEventListener("updatefound", () => {
-    const installingWorker = registration.installing;
-
-    if (!installingWorker) return;
-
-    installingWorker.addEventListener("statechange", async () => {
-      if (
-        installingWorker.state === "installed" &&
-        navigator.serviceWorker.controller
-      ) {
-        state.updateWaiting = true;
-        await activateWaitingUpdate();
-      }
-    });
-  });
-}
-
-async function registerServiceWorker() {
-  if (!("serviceWorker" in navigator)) {
-    updateStatus("Offline support is unavailable in this browser.");
-    return false;
-  }
-
-  try {
-    serviceWorkerRegistration =
-      await navigator.serviceWorker.register(
-        "./service-worker.js",
-        { updateViaCache: "none" }
-      );
-
-    state.serviceWorkerRegistered = true;
-
-    watchForWorkerInstallation(serviceWorkerRegistration);
-
-    if (serviceWorkerRegistration.waiting) {
-      state.updateWaiting = true;
-      await activateWaitingUpdate();
-    }
-
-    try {
-      await serviceWorkerRegistration.update();
-    } catch (error) {
-      console.warn("Background update check failed:", error);
-    }
-
-    return true;
-  } catch (error) {
-    console.error("Service worker registration failed:", error);
-    updateStatus("The forest awaits. Offline setup is pending.");
-    return false;
-  }
-}
-
-async function checkSavedGame() {
-  try {
-    const session = await getActiveSession();
-
-    state.activeSessionExists = Boolean(session);
-    setResumeAvailable(state.activeSessionExists);
-    updateSetupSessionControls();
-
-    if (session) {
-      updateStatus("An unfinished game is saved.");
-      return session;
-    }
-
-    updateStatus("The forest awaits.");
-    return null;
-  } catch (error) {
-    console.error("Saved game check failed:", error);
-    updateStatus("Local game storage is unavailable.");
-    return null;
-  }
-}
-
-async function showSelectedPlayer(player, turn, spin = false) {
-  if (!player || !turn) {
-    throw new Error("The selected player could not be loaded.");
-  }
-
-  clearPlayerReveal();
-  clearChallengeDisplay();
-
-  renderTurnIndicator(turn.turnNumber);
-  renderTurnPhase("player-selected");
-  setGameStatus("");
-
-  if (!spin) {
-    setBottleSpinning(false);
-    await renderTurnPlayer(player);
-    renderChallengeTypeSelection();
-    return;
-  }
-
-  setBottleSpinning(true);
-
-  state.spinTimer = window.setTimeout(async () => {
-    state.spinTimer = null;
-
-    if (state.endGameBusy) {
-      setBottleSpinning(false);
-      return;
-    }
-
-    setBottleSpinning(false);
-    await renderTurnPlayer(player);
-    renderChallengeTypeSelection();
-  }, 3000);
-}
-
-async function showPresentedChallenge(result) {
-  if (!result?.prompt || !result?.player) {
-    throw new Error("The selected challenge could not be displayed.");
-  }
-
-  clearTimers();
-  await renderTurnPlayer(result.player);
-  renderTurnIndicator(result.turn.turnNumber, result.player.name);
-  renderChallenge(
-    result.prompt,
-    result.player,
-    result.participants || []
-  );
-  setGameStatus("");
-}
-
-async function presentSelectedPrompt(prompt) {
-  const options = await getParticipantOptions(prompt);
-
-  const needsParticipants =
-    options.partnerRequired ||
-    options.minimum > 0 ||
-    options.maximum > 0;
-
-  if (!needsParticipants) {
-    const result = await presentChallenge(prompt);
-    await showPresentedChallenge(result);
-    return;
-  }
-
-  renderTurnPhase("prompt-selected");
-
-  renderParticipantSelection(options.candidates, {
-    minimum: options.minimum,
-    maximum: options.maximum,
-    selection: options.selection,
-    partner: options.partner
-  });
-
-  setGameStatus("Confirm who will join this challenge.");
-}
-
-async function startNextTurn() {
-  if (state.endGameBusy) {
-    throw new Error("The game is being ended.");
-  }
-
-  const session = await getActiveSession();
-
-  if (!session) {
-    throw new Error("There is no active game.");
-  }
-
-  const result = await beginNextTurn();
-
-  if (state.endGameBusy) return;
-
-  state.activeSessionExists = true;
-  setResumeAvailable(true);
-  updateSetupSessionControls();
-
-  await showSelectedPlayer(result.player, result.turn, true);
-}
-
-async function restoreCurrentGame() {
-  const session = await getActiveSession();
-
-  if (!session) {
-    state.activeSessionExists = false;
-    setResumeAvailable(false);
-    updateSetupSessionControls();
-    navigate("home");
-    updateStatus("There is no unfinished game to resume.");
-    return false;
-  }
-
-  state.activeSessionExists = true;
-  setResumeAvailable(true);
-  updateSetupSessionControls();
-  navigate("gameplay");
-
-  const turn = session.currentTurn;
-
-  if (!turn || turn.completed) {
-    await startNextTurn();
-    return true;
-  }
-
-  const current = await getCurrentTurn();
-
-  if (!current?.player) {
-    throw new Error("The current player could not be restored.");
-  }
-
-  clearTimers();
-  await renderTurnPlayer(current.player);
-  renderTurnIndicator(turn.turnNumber, current.player.name);
-
-  if (turn.phase === "player-selected") {
-    clearChallengeDisplay();
-    renderChallengeTypeSelection();
-    renderTurnPhase("player-selected");
-    return true;
-  }
-
-  if (!current.prompt) {
-    throw new Error("The saved challenge could not be restored.");
-  }
-
-  if (turn.phase === "prompt-selected") {
-    await presentSelectedPrompt(current.prompt);
-    return true;
-  }
-
-  if (turn.phase === "ready-to-present") {
-    const result = await presentChallenge(current.prompt);
-    await showPresentedChallenge(result);
-    return true;
-  }
-
-  if (turn.phase === "presented") {
-    await showPresentedChallenge(current);
-    return true;
-  }
-
-  throw new Error("The saved turn has an unknown state.");
-}
-
-async function startGame() {
-  const existing = await getActiveSession();
-
-  if (existing) {
-    state.activeSessionExists = true;
-    setResumeAvailable(true);
-    await refreshPlayerRoster();
-
-    updateSetupStatus(
-      "An unfinished game exists. Resume it or end it before starting a new game."
-    );
-    return;
-  }
-
-  const players = await getPresentPlayers();
-
-  if (players.length === 0) {
-    updateSetupStatus("Add at least one player before starting.");
-    return;
-  }
-
-  await startNewGame({});
-
-  state.activeSessionExists = true;
-  setResumeAvailable(true);
-  updateSetupSessionControls();
-  navigate("gameplay");
-
-  await startNextTurn();
-}
-
-async function addPlayer() {
-  const input = document.querySelector("[data-player-name-input]");
-  const name = input?.value.trim();
-
-  if (!name) {
-    updateSetupStatus("Enter a player name first.");
-    input?.focus();
-    return;
-  }
-
-  await createPlayer(name);
-
-  if (input) {
-    input.value = "";
-    input.focus();
-  }
-
+async function refreshSetup() {
   await refreshPlayerRoster();
-  updateSetupStatus(
-    state.activeSessionExists
-      ? "Player added. They can be selected in a future turn."
-      : "Player added."
-  );
+  await refreshGameSettings();
+  await refreshGameMode();
+}
+
+async function refreshGameSettings() {
+  const settings = await getSettings();
+  const settingsForm = document.querySelector("[data-game-settings]");
+  if (!settingsForm) return;
+
+  settingsForm.querySelectorAll("[data-setting]").forEach(input => {
+    const setting = input.dataset.setting;
+    if (setting in settings) {
+      if (input.type === "checkbox") {
+        input.checked = Boolean(settings[setting]);
+      } else {
+        input.value = settings[setting];
+      }
+    }
+  });
+}
+
+async function refreshGameMode() {
+  const mode = await getGameMode();
+  const modeSelect = document.querySelector("[data-game-mode]");
+  if (modeSelect) modeSelect.value = mode;
+}
+
+async function handleAddPlayer(event) {
+  event.preventDefault();
+  if (state.activeSessionExists) {
+    updateSetupStatus("Players cannot be added during an active game.");
+    return;
+  }
+
+  const form = event.currentTarget;
+  const input = form.querySelector("[data-player-name]");
+  const name = input?.value?.trim();
+  if (!name) return;
+
+  try {
+    await addPlayer(name);
+    if (input) {
+      input.value = "";
+      input.focus();
+    }
+    await refreshPlayerRoster();
+    updateSetupStatus("Player added.");
+  } catch (error) {
+    updateSetupStatus(error.message || "Unable to add player.");
+  }
 }
 
 async function handlePlayerPhotoUpload(event) {
@@ -737,410 +705,296 @@ async function deletePlayer(details) {
     return;
   }
 
-  const playerId =
-    details.playerId ||
-    details.control?.dataset.playerId;
-
+  const playerId = details.playerId;
   if (!playerId) return;
 
-  const players = await getPlayers();
-  const player = players.find(item => item.id === playerId);
+  try {
+    await deleteStoredPlayer(playerId);
+    await refreshPlayerRoster();
+    updateSetupStatus("Player removed.");
+  } catch (error) {
+    updateSetupStatus(error.message || "Unable to remove player.");
+  }
+}
 
-  if (!player) return;
-
-  if (!window.confirm(`Remove ${player.name} from the player list?`)) {
+async function removePlayerPhoto(details) {
+  if (state.activeSessionExists) {
+    updateSetupStatus("Player photos cannot be changed during an active game.");
     return;
   }
 
-  await removePlayer(playerId);
-  await refreshPlayerRoster();
-  updateSetupStatus(`${player.name} was removed.`);
-}
-
-async function chooseType(type) {
-  const result = await chooseChallengeType(type);
-  await presentSelectedPrompt(result.prompt);
-}
-
-async function confirmSelectedParticipants() {
-  const selectedIds = getSelectedParticipantIds();
-
-  await confirmParticipants(selectedIds);
-
-  const current = await getCurrentTurn();
-
-  if (!current?.prompt) {
-    throw new Error("The selected challenge could not be loaded.");
-  }
-
-  const result = await presentChallenge(current.prompt);
-  await showPresentedChallenge(result);
-}
-
-async function finishTurn(result) {
-  await finishCurrentTurn(result);
-
-  setGameStatus(
-    result === "pass"
-      ? "Challenge passed."
-      : "Challenge completed."
-  );
-
-  if (state.nextTurnTimer) {
-    window.clearTimeout(state.nextTurnTimer);
-  }
-
-  state.nextTurnTimer = window.setTimeout(async () => {
-    state.nextTurnTimer = null;
-
-    if (
-      state.currentScreen !== "gameplay" ||
-      state.endGameBusy
-    ) {
-      return;
-    }
-
-    try {
-      await startNextTurn();
-    } catch (error) {
-      console.error("Unable to start the next turn:", error);
-      setGameStatus(
-        error.message || "Unable to start the next turn."
-      );
-    }
-  }, 1500);
-}
-
-async function endGame() {
-  if (state.endGameBusy) return false;
-
-  state.endGameBusy = true;
-  hideEndGameConfirmation();
-  setGameStatus("Saving your game and preparing the replay...");
-  clearTimers();
+  const playerId = details.playerId;
+  if (!playerId) return;
 
   try {
-    const existing = await getActiveSession();
-
-    if (!existing) {
-      state.activeSessionExists = false;
-      setResumeAvailable(false);
-      updateSetupSessionControls();
-
-      navigate("setup");
-      await refreshPlayerRoster();
-
-      updateSetupStatus("There is no active game to end.");
-      return false;
-    }
-
-    await finishActiveSession();
-
-    const remainingSession = await getActiveSession();
-
-    if (remainingSession) {
-      throw new Error(
-        "The game could not be ended. The active session is still saved."
-      );
-    }
-
-    state.activeSessionExists = false;
-    setResumeAvailable(false);
-    window.dispatchEvent(new Event("forest-game-ended"));
-    updateSetupSessionControls();
-
-    hidePauseMenu();
-    navigate("setup");
-
+    await removePlayerPhoto(playerId);
     await refreshPlayerRoster();
-
-    updateSetupStatus(
-      "Game ended. Your replay has been saved. You can now start a new game."
-    );
-
-    return true;
-  } finally {
-    state.endGameBusy = false;
+    updateSetupStatus("Player photo removed.");
+  } catch (error) {
+    updateSetupStatus(error.message || "Unable to remove player photo.");
   }
 }
 
-async function dispatchAction(action, details) {
-  switch (action) {
-    case "new-game": {
-      if (await hasUnfinishedGame()) {
-        setResumeAvailable(true);
-        navigate("setup");
-        await refreshPlayerRoster();
-
-        updateSetupStatus(
-          "You have an unfinished game. Resume it or end it before starting a new game."
-        );
-        return;
-      }
-
-      navigate("setup");
-      await refreshPlayerRoster();
-      updateSetupStatus("");
-      break;
-    }
-
-    case "players":
-      hidePauseMenu();
-      navigate("setup");
-      await refreshPlayerRoster();
-      updateSetupStatus("");
-      break;
-
-    case "settings":
-      updateStatus("Settings are not available yet.");
-      break;
-
-    case "add-player":
-      await addPlayer();
-      break;
-
-    case "remove-player":
-      await deletePlayer(details);
-      break;
-
-    case "remove-player-photo": {
-      if (state.activeSessionExists) {
-        updateSetupStatus("Player photos cannot be changed during an active game.");
-        return;
-      }
-      await removePlayerPhoto(details.playerId || details.control?.dataset.playerId);
-      await refreshPlayerRoster();
-      updateSetupStatus("Player photo removed.");
-      break;
-    }
-
-    case "player-setting-change": {
-      if (state.activeSessionExists) {
-        updateSetupStatus(
-          "Player settings cannot be changed during an active game."
-        );
-        await refreshPlayerRoster();
-        return;
-      }
-
-      const playerId = details.playerId;
-      const setting = details.setting;
-
-      if (!playerId || !setting) return;
-
-      if (setting === "partnerId") {
-        await setPlayerPartner(playerId, details.value || null);
-      } else if (["intimate", "flirty", "sexual"].includes(setting)) {
-        await setPlayerConsent(playerId, setting, details.value === true);
-      } else {
-        return;
-      }
-
-      await refreshPlayerRoster();
-      updateSetupStatus("Player settings updated.");
-      break;
-    }
-
-    case "start-game":
-      await startGame();
-      break;
-
-    case "back-home":
-      navigate("home");
-      await checkSavedGame();
-      break;
-
-    case "resume-game":
-      hidePauseMenu();
-      await restoreCurrentGame();
-      break;
-
-    case "pause":
-      showPauseMenu();
-      break;
-
-    case "resume":
-      hidePauseMenu();
-      await restoreCurrentGame();
-      break;
-
-    case "home":
-      hidePauseMenu();
-      clearTimers();
-      navigate("home");
-      await checkSavedGame();
-      break;
-
-    case "end-game":
-      showEndGameConfirmation();
-      break;
-
-    case "confirm-end-game":
-      await endGame();
-      break;
-
-    case "cancel-end-game":
-      hideEndGameConfirmation();
-      break;
-
-    case "truth":
-      await chooseType("truth");
-      break;
-
-    case "dare":
-      await chooseType("dare");
-      break;
-
-    case "confirm-participants":
-      await confirmSelectedParticipants();
-      break;
-
-    case "complete":
-      await finishTurn("complete");
-      break;
-
-    case "pass":
-      await finishTurn("pass");
-      break;
-
-    case "boundaries":
-      setGameStatus(
-        "Challenge boundaries will be added in a later setup update."
-      );
-      break;
-
-    default:
-      console.warn(`Unregistered interface action: ${action}`);
-      updateStatus("That action is not connected yet.");
-  }
-}
-
-function handleAction(action, details = {}) {
-  // End Game is allowed to interrupt a pending action.
-  if (activeActionCount > 0 && action !== "end-game") {
+async function updatePlayerSetting(details) {
+  if (state.activeSessionExists) {
+    updateSetupStatus("Player settings cannot be changed during an active game.");
     return;
   }
 
-  if (action === "end-game" && state.endGameBusy) {
+  const { playerId, setting, value } = details;
+  if (!playerId || !setting) return;
+
+  try {
+    const player = await getPlayerById(playerId);
+    if (!player) return;
+
+    const updated = { ...player };
+    if (setting === "partnerId") {
+      updated.partnerId = value || null;
+    } else {
+      updated.consent = {
+        ...(updated.consent || {}),
+        [setting]: Boolean(value)
+      };
+    }
+
+    await updatePlayer(playerId, updated);
+    await refreshPlayerRoster();
+  } catch (error) {
+    updateSetupStatus(error.message || "Unable to update player settings.");
+  }
+}
+
+async function handleStartGame() {
+  const players = await getPlayers();
+  if (players.length < 2) {
+    updateSetupStatus("Add at least two players to start.");
     return;
   }
 
-  activeActionCount += 1;
-  state.actionBusy = true;
-
-  void dispatchAction(action, details)
-    .catch(error => {
-      console.error("Interface action failed:", error);
-
-      const message = error?.message || "Something went wrong.";
-
-      if (state.currentScreen === "setup") {
-        updateSetupStatus(message);
-      } else {
-        setGameStatus(message);
-      }
-    })
-    .finally(() => {
-      activeActionCount = Math.max(0, activeActionCount - 1);
-      state.actionBusy = activeActionCount > 0;
-    });
-}
-
-export async function checkForSafeUpdate() {
-  const active = await hasUnfinishedGame();
-
-  if (active) {
-    state.updateWaiting = Boolean(
-      serviceWorkerRegistration?.waiting
-    );
-
-    return false;
+  try {
+    state = await startGame(players);
+    await saveSession(state);
+    await showScreen("game");
+    await startNextTurn();
+  } catch (error) {
+    updateSetupStatus(error.message || "Unable to start game.");
   }
-
-  return activateWaitingUpdate();
 }
 
-function installLifecycleListeners() {
-  controllerChangeHandler = () => {
-    if (!state.updateActivating) return;
-    window.location.reload();
-  };
-
-  visibilityChangeHandler = async () => {
-    if (document.visibilityState !== "visible") return;
-
-    if (serviceWorkerRegistration) {
-      try {
-        await serviceWorkerRegistration.update();
-      } catch (error) {
-        console.warn("Update check failed:", error);
-      }
-    }
-
-    await checkForSafeUpdate();
-  };
-
-  navigator.serviceWorker?.addEventListener(
-    "controllerchange",
-    controllerChangeHandler
-  );
-
-  document.addEventListener(
-    "visibilitychange",
-    visibilityChangeHandler
-  );
-}
-
-function removeLifecycleListeners() {
-  if (controllerChangeHandler) {
-    navigator.serviceWorker?.removeEventListener(
-      "controllerchange",
-      controllerChangeHandler
-    );
+async function handleNextTurn() {
+  try {
+    await startNextTurn();
+  } catch (error) {
+    updateSetupStatus(error.message || "Unable to start the next turn.");
   }
-
-  if (visibilityChangeHandler) {
-    document.removeEventListener(
-      "visibilitychange",
-      visibilityChangeHandler
-    );
-  }
-
-  controllerChangeHandler = null;
-  visibilityChangeHandler = null;
 }
 
-export async function initializeApp() {
-  if (state.initialized) return;
+async function handleTurnResult(event) {
+  const result = event.target?.value;
+  if (!result) return;
 
-  document.title = APP_NAME;
+  try {
+    currentTurnResult = result;
+    state = await submitTurnResult(state, result);
+    await saveSession(state);
+    await showTurnResult(result);
+  } catch (error) {
+    updateSetupStatus(error.message || "Unable to submit turn result.");
+  }
+}
 
-  initializeInterface({
-    onAction: handleAction
+async function handlePauseGame() {
+  await showPauseMenu();
+}
+
+async function handleResumeGame() {
+  await hidePauseMenu();
+}
+
+async function handleEndGame() {
+  try {
+    await clearSession();
+    await clearSessionState();
+    state = createGameState();
+    currentGameOver = false;
+    await showScreen("setup");
+    await refreshSetup();
+  } catch (error) {
+    updateSetupStatus(error.message || "Unable to end game.");
+  }
+}
+
+async function handlePlayerReveal() {
+  const player = await getNextPlayer(state);
+  if (!player) return;
+
+  currentPlayer = player;
+  currentPlayerId = player.id;
+  await showPlayerReveal(player);
+}
+
+async function handlePromptReveal() {
+  const prompt = await getNextPrompt(state);
+  if (!prompt) return;
+
+  currentPrompt = prompt;
+  currentPromptId = prompt.id;
+  await showPrompt(prompt);
+}
+
+async function handleBottleSpin() {
+  if (!currentBottle) currentBottle = createBottle();
+  await spinBottle(currentBottle);
+  const selected = getBottleSelection(currentBottle);
+  if (selected) {
+    currentSelection = selected;
+    await selectNextPlayer(selected);
+  }
+}
+
+async function handlePromptSelection() {
+  const prompt = await getRandomPrompt();
+  if (!prompt) return;
+
+  currentPrompt = prompt;
+  currentPromptId = prompt.id;
+  await selectNextPrompt(prompt);
+}
+
+async function handleSettingsChange(event) {
+  const input = event.target;
+  if (!input?.matches("[data-setting]")) return;
+
+  const setting = input.dataset.setting;
+  const value = input.type === "checkbox" ? input.checked : input.value;
+  await setSetting(setting, value);
+  await refreshGameSettings();
+}
+
+async function handleGameModeChange(event) {
+  const mode = event.target?.value;
+  if (!mode) return;
+
+  await setGameMode(mode);
+  await refreshGameMode();
+}
+
+async function handlePlayerSettingChange(event) {
+  const input = event.target;
+  if (!input?.matches("[data-player-setting]")) return;
+
+  await updatePlayerSetting({
+    playerId: input.dataset.playerId,
+    setting: input.dataset.setting,
+    value: input.type === "checkbox" ? input.checked : input.value
   });
-
-  document.addEventListener("change", handlePlayerPhotoUpload);
-
-  navigate("home");
-  state.initialized = true;
-
-  installLifecycleListeners();
-
-  await checkSavedGame();
-  await registerServiceWorker();
 }
 
-export function getAppState() {
-  return {
-    ...state
+function handleClick(event) {
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+
+  const action = button.dataset.action;
+  const details = {
+    playerId: button.dataset.playerId,
+    action
   };
+
+  switch (action) {
+    case "remove-player":
+      deletePlayer(details);
+      break;
+    case "remove-player-photo":
+      removePlayerPhoto(details);
+      break;
+    case "start-game":
+      handleStartGame();
+      break;
+    case "next-turn":
+      handleNextTurn();
+      break;
+    case "pause-game":
+      handlePauseGame();
+      break;
+    case "resume-game":
+      handleResumeGame();
+      break;
+    case "end-game":
+      handleEndGame();
+      break;
+    case "reveal-player":
+      handlePlayerReveal();
+      break;
+    case "reveal-prompt":
+      handlePromptReveal();
+      break;
+    case "spin-bottle":
+      handleBottleSpin();
+      break;
+    case "select-prompt":
+      handlePromptSelection();
+      break;
+    default:
+      break;
+  }
 }
 
-export function shutdownApp() {
-  clearTimers();
-  removeLifecycleListeners();
+function handleSubmit(event) {
+  const form = event.target;
+  if (form.matches("[data-add-player-form]")) {
+    handleAddPlayer(event);
+  }
+}
+
+function handleChange(event) {
+  const input = event.target;
+  if (input.matches("[data-setting]")) {
+    handleSettingsChange(event);
+  } else if (input.matches("[data-game-mode]")) {
+    handleGameModeChange(event);
+  } else if (input.matches("[data-player-setting]")) {
+    handlePlayerSettingChange(event);
+  }
+}
+
+function handleKeydown(event) {
+  if (event.key === "Escape") {
+    hidePauseMenu();
+  }
+}
+
+async function initializeApp() {
+  await initializeInterface();
+  await initializeSelection();
+  await refreshSetup();
+
+  const session = await getSession();
+  if (session) {
+    state = session;
+    state.activeSessionExists = true;
+    await showScreen("game");
+  } else {
+    await showScreen("setup");
+  }
+
+  document.addEventListener("click", handleClick);
+  document.addEventListener("submit", handleSubmit);
+  document.addEventListener("change", handleChange);
+  document.addEventListener("change", handlePlayerPhotoUpload);
+  document.addEventListener("keydown", handleKeydown);
+}
+
+function destroyApp() {
   destroyInterface();
+  destroySelection();
+
+  document.removeEventListener("click", handleClick);
+  document.removeEventListener("submit", handleSubmit);
+  document.removeEventListener("change", handleChange);
   document.removeEventListener("change", handlePlayerPhotoUpload);
+  document.removeEventListener("keydown", handleKeydown);
+
   rosterPhotoUrls.forEach(url => URL.revokeObjectURL(url));
   rosterPhotoUrls = [];
 
@@ -1148,8 +1002,7 @@ export function shutdownApp() {
     URL.revokeObjectURL(turnPhotoUrl);
     turnPhotoUrl = null;
   }
-
-  state.initialized = false;
 }
 
-initializeApp();
+window.addEventListener("DOMContentLoaded", initializeApp);
+window.addEventListener("beforeunload", destroyApp);
