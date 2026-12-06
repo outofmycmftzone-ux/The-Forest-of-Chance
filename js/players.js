@@ -204,6 +204,102 @@ export async function updatePlayer(playerId, changes = {}) {
   return updated;
 }
 
+
+async function preparePlayerPhoto(file) {
+  if (!(file instanceof Blob) || !file.type.startsWith("image/")) {
+    throw new Error("Choose an image file.");
+  }
+
+  if (file.size > 12 * 1024 * 1024) {
+    throw new Error("Choose an image smaller than 12 MB.");
+  }
+
+  const image = await createImageBitmap(file);
+  const maxDimension = 640;
+  const scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+  const width = Math.max(1, Math.round(image.width * scale));
+  const height = Math.max(1, Math.round(image.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+
+  const context = canvas.getContext("2d");
+  if (!context) {
+    image.close?.();
+    throw new Error("This browser could not process the photo.");
+  }
+
+  context.drawImage(image, 0, 0, width, height);
+  image.close?.();
+
+  const blob = await new Promise((resolve, reject) => {
+    canvas.toBlob(result => {
+      if (result) resolve(result);
+      else reject(new Error("The photo could not be prepared."));
+    }, "image/jpeg", 0.82);
+  });
+
+  return blob;
+}
+
+export async function getPlayerPhoto(playerId) {
+  const player = await getPlayer(playerId);
+  if (!player?.photoId) return null;
+
+  const record = await getRecord("photos", player.photoId);
+  return record?.blob || null;
+}
+
+export async function setPlayerPhoto(playerId, file) {
+  if (!playerId) throw new Error("A player ID is required.");
+
+  const player = await getPlayer(playerId);
+  if (!player) throw new Error("Player not found.");
+
+  const blob = await preparePlayerPhoto(file);
+  const photoId = createId("photo");
+  const timestamp = Date.now();
+  const updated = {
+    ...player,
+    photoId,
+    updatedAt: timestamp
+  };
+
+  await runTransaction(["players", "photos"], "readwrite", stores => {
+    stores.photos.put({
+      id: photoId,
+      blob,
+      type: "image/jpeg",
+      updatedAt: timestamp
+    });
+    stores.players.put(updated);
+    if (player.photoId) stores.photos.delete(player.photoId);
+  });
+
+  return updated;
+}
+
+export async function removePlayerPhoto(playerId) {
+  if (!playerId) throw new Error("A player ID is required.");
+
+  const player = await getPlayer(playerId);
+  if (!player) throw new Error("Player not found.");
+  if (!player.photoId) return player;
+
+  const updated = {
+    ...player,
+    photoId: null,
+    updatedAt: Date.now()
+  };
+
+  await runTransaction(["players", "photos"], "readwrite", stores => {
+    stores.players.put(updated);
+    stores.photos.delete(player.photoId);
+  });
+
+  return updated;
+}
+
 export async function setPlayerConsent(playerId, category, enabled) {
   if (!Object.prototype.hasOwnProperty.call(DEFAULT_CONSENT, category)) {
     throw new Error(`Unknown consent category: ${category}`);

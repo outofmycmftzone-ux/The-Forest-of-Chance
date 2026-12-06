@@ -27,7 +27,10 @@ import {
   createPlayer,
   removePlayer,
   setPlayerPartner,
-  setPlayerConsent
+  setPlayerConsent,
+  getPlayerPhoto,
+  setPlayerPhoto,
+  removePlayerPhoto
 } from "./players.js";
 
 import {
@@ -65,6 +68,7 @@ let activeActionCount = 0;
 let serviceWorkerRegistration = null;
 let controllerChangeHandler = null;
 let visibilityChangeHandler = null;
+let rosterPhotoUrls = [];
 
 function updateStatus(message) {
   setStatus(message, "#app-status");
@@ -113,6 +117,8 @@ function clearTimers() {
 }
 
 async function refreshPlayerRoster() {
+  rosterPhotoUrls.forEach(url => URL.revokeObjectURL(url));
+  rosterPhotoUrls = [];
   const players = await getPlayers();
   const roster = document.querySelector("[data-player-roster]");
   const count = document.querySelector("[data-player-count]");
@@ -141,7 +147,7 @@ async function refreshPlayerRoster() {
       empty.textContent = "No players have been added yet.";
       roster.append(empty);
     } else {
-      players.forEach(player => {
+      for (const player of players) {
         const row = document.createElement("section");
         row.className = "setup-player-row";
         row.style.display = "grid";
@@ -151,11 +157,24 @@ async function refreshPlayerRoster() {
         heading.className = "setup-player-heading";
         heading.style.display = "flex";
         heading.style.alignItems = "center";
-        heading.style.justifyContent = "space-between";
-        heading.style.gap = "1rem";
+        heading.style.gap = "0.75rem";
+
+        const photo = document.createElement("img");
+        photo.className = "setup-player-photo";
+        photo.alt = `Photo of ${player.name}`;
+        photo.hidden = true;
+
+        const photoPlaceholder = document.createElement("span");
+        photoPlaceholder.className = "setup-player-photo-placeholder";
+        photoPlaceholder.textContent = "✧";
+        photoPlaceholder.setAttribute("aria-hidden", "true");
+
+        const identity = document.createElement("div");
+        identity.className = "setup-player-identity";
 
         const name = document.createElement("strong");
         name.textContent = player.name;
+        identity.append(name);
 
         const removeButton = document.createElement("button");
         removeButton.type = "button";
@@ -164,8 +183,51 @@ async function refreshPlayerRoster() {
         removeButton.dataset.playerId = player.id;
         removeButton.textContent = "Remove";
         removeButton.disabled = locked;
+        heading.append(photo, photoPlaceholder, identity);
 
-        heading.append(name, removeButton);
+        const photoControls = document.createElement("div");
+        photoControls.className = "setup-player-photo-controls";
+
+        const photoInput = document.createElement("input");
+        photoInput.type = "file";
+        photoInput.accept = "image/*";
+        photoInput.dataset.playerPhotoUpload = player.id;
+        photoInput.setAttribute("aria-label", `Upload a photo for ${player.name}`);
+        photoInput.disabled = locked;
+
+        const photoLabel = document.createElement("label");
+        photoLabel.className = "text-button player-photo-upload";
+        photoLabel.textContent = player.photoId ? "Change photo" : "Add photo";
+        photoLabel.append(photoInput);
+        photoControls.append(photoLabel);
+
+        if (player.photoId) {
+          const removePhoto = document.createElement("button");
+          removePhoto.type = "button";
+          removePhoto.className = "text-button";
+          removePhoto.dataset.action = "remove-player-photo";
+          removePhoto.dataset.playerId = player.id;
+          removePhoto.textContent = "Remove photo";
+          removePhoto.disabled = locked;
+          photoControls.append(removePhoto);
+        }
+
+        heading.append(photoControls, removeButton);
+
+        if (player.photoId) {
+          try {
+            const blob = await getPlayerPhoto(player.id);
+            if (blob) {
+              const url = URL.createObjectURL(blob);
+              rosterPhotoUrls.push(url);
+              photo.src = url;
+              photo.hidden = false;
+              photoPlaceholder.hidden = true;
+            }
+          } catch (error) {
+            console.warn("Unable to load player photo:", error);
+          }
+        }
 
         const partnerLabel = document.createElement("label");
         partnerLabel.className = "player-partner-control";
@@ -249,7 +311,7 @@ async function refreshPlayerRoster() {
 
         row.append(heading, partnerLabel, consentGroup, hint);
         roster.append(row);
-      });
+      }
     }
   }
 
@@ -593,6 +655,33 @@ async function addPlayer() {
   );
 }
 
+async function handlePlayerPhotoUpload(event) {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || !input.matches("[data-player-photo-upload]")) {
+    return;
+  }
+
+  const file = input.files?.[0];
+  const playerId = input.dataset.playerPhotoUpload;
+  if (!file || !playerId) return;
+
+  if (state.activeSessionExists) {
+    updateSetupStatus("Player photos cannot be changed during an active game.");
+    await refreshPlayerRoster();
+    return;
+  }
+
+  try {
+    input.disabled = true;
+    await setPlayerPhoto(playerId, file);
+    await refreshPlayerRoster();
+    updateSetupStatus("Player photo saved.");
+  } catch (error) {
+    console.error("Unable to save player photo:", error);
+    updateSetupStatus(error.message || "Unable to save player photo.");
+  }
+}
+
 async function deletePlayer(details) {
   if (state.activeSessionExists) {
     updateSetupStatus(
@@ -766,6 +855,17 @@ async function dispatchAction(action, details) {
     case "remove-player":
       await deletePlayer(details);
       break;
+
+    case "remove-player-photo": {
+      if (state.activeSessionExists) {
+        updateSetupStatus("Player photos cannot be changed during an active game.");
+        return;
+      }
+      await removePlayerPhoto(details.playerId || details.control?.dataset.playerId);
+      await refreshPlayerRoster();
+      updateSetupStatus("Player photo removed.");
+      break;
+    }
 
     case "player-setting-change": {
       if (state.activeSessionExists) {
@@ -972,6 +1072,8 @@ export async function initializeApp() {
     onAction: handleAction
   });
 
+  document.addEventListener("change", handlePlayerPhotoUpload);
+
   navigate("home");
   state.initialized = true;
 
@@ -991,6 +1093,9 @@ export function shutdownApp() {
   clearTimers();
   removeLifecycleListeners();
   destroyInterface();
+  document.removeEventListener("change", handlePlayerPhotoUpload);
+  rosterPhotoUrls.forEach(url => URL.revokeObjectURL(url));
+  rosterPhotoUrls = [];
 
   state.initialized = false;
 }
