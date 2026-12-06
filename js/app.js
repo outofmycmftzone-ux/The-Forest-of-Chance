@@ -712,21 +712,22 @@ async function addPlayer() {
 function showCameraWarning(cameraInput) {
   const overlay = document.createElement("div");
   overlay.className = "camera-warning-overlay";
-  overlay.style.position = "fixed";
-  overlay.style.inset = "0";
-  overlay.style.zIndex = "10000";
-  overlay.style.display = "flex";
-  overlay.style.alignItems = "center";
-  overlay.style.justifyContent = "center";
-  overlay.style.padding = "1rem";
-  overlay.style.background = "rgba(0, 0, 0, 0.75)";
+  Object.assign(overlay.style, {
+    position: "fixed",
+    inset: "0",
+    zIndex: "10000",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "1rem",
+    background: "rgba(0, 0, 0, 0.75)"
+  });
 
   const dialog = document.createElement("section");
   dialog.className = "camera-warning-dialog";
   dialog.setAttribute("role", "alertdialog");
   dialog.setAttribute("aria-modal", "true");
-  dialog.setAttribute("aria-labelledby", "camera-warning-title");
-  dialog.style.width = "min(100%, 26rem)";
+  dialog.style.width = "min(100%, 30rem)";
   dialog.style.padding = "1.5rem";
   dialog.style.borderRadius = "0.75rem";
   dialog.style.background = "var(--panel, #171b16)";
@@ -735,7 +736,6 @@ function showCameraWarning(cameraInput) {
   dialog.style.boxShadow = "0 1rem 3rem rgba(0, 0, 0, 0.45)";
 
   const title = document.createElement("h2");
-  title.id = "camera-warning-title";
   title.textContent = "Warning!";
   title.style.marginTop = "0";
 
@@ -744,10 +744,12 @@ function showCameraWarning(cameraInput) {
     "Unexpected Front Facing Camera. No one likes a surprise Front Facing Camera.";
 
   const actions = document.createElement("div");
-  actions.style.display = "flex";
-  actions.style.justifyContent = "flex-end";
-  actions.style.gap = "0.75rem";
-  actions.style.marginTop = "1.25rem";
+  Object.assign(actions.style, {
+    display: "flex",
+    justifyContent: "flex-end",
+    gap: "0.75rem",
+    marginTop: "1.25rem"
+  });
 
   const cancelButton = document.createElement("button");
   cancelButton.type = "button";
@@ -759,20 +761,15 @@ function showCameraWarning(cameraInput) {
   continueButton.className = "text-button";
   continueButton.textContent = "Continue";
 
-  const closeDialog = () => {
-    overlay.remove();
-  };
-
+  const closeDialog = () => overlay.remove();
   cancelButton.addEventListener("click", closeDialog);
-  continueButton.addEventListener("click", () => {
-    closeDialog();
-
-    // Keep the file-picker launch directly inside the user's Continue tap.
-    cameraInput.click();
-  });
-
   overlay.addEventListener("click", event => {
     if (event.target === overlay) closeDialog();
+  });
+
+  continueButton.addEventListener("click", async () => {
+    closeDialog();
+    await openFrontFacingCamera(cameraInput.dataset.playerPhotoUpload);
   });
 
   actions.append(cancelButton, continueButton);
@@ -780,6 +777,152 @@ function showCameraWarning(cameraInput) {
   overlay.append(dialog);
   document.body.append(overlay);
   continueButton.focus();
+}
+
+async function openFrontFacingCamera(playerId) {
+  if (!playerId) return;
+
+  if (!navigator.mediaDevices?.getUserMedia) {
+    updateSetupStatus("Front-facing camera access is not supported here. Try Choose photo instead.");
+    return;
+  }
+
+  let stream;
+  try {
+    // Request the front-facing camera explicitly; do not fall back to the rear camera.
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { exact: "user" } }
+    });
+
+    const overlay = document.createElement("div");
+    overlay.className = "camera-warning-overlay";
+    Object.assign(overlay.style, {
+      position: "fixed",
+      inset: "0",
+      zIndex: "10000",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: "1rem",
+      background: "rgba(0, 0, 0, 0.85)"
+    });
+
+    const dialog = document.createElement("section");
+    dialog.className = "camera-warning-dialog";
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-label", "Take player photo");
+    Object.assign(dialog.style, {
+      width: "min(100%, 32rem)",
+      padding: "1rem",
+      borderRadius: "0.75rem",
+      background: "var(--panel, #171b16)",
+      color: "var(--text, #fff)",
+      border: "1px solid var(--accent, #8da56b)"
+    });
+
+    const video = document.createElement("video");
+    video.autoplay = true;
+    video.playsInline = true;
+    video.muted = true;
+    video.srcObject = stream;
+    Object.assign(video.style, {
+      display: "block",
+      width: "100%",
+      maxHeight: "65vh",
+      objectFit: "cover",
+      borderRadius: "0.5rem",
+      transform: "scaleX(-1)"
+    });
+
+    const actions = document.createElement("div");
+    Object.assign(actions.style, {
+      display: "flex",
+      justifyContent: "flex-end",
+      gap: "0.75rem",
+      marginTop: "1rem"
+    });
+
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.className = "text-button";
+    cancelButton.textContent = "Cancel";
+
+    const captureButton = document.createElement("button");
+    captureButton.type = "button";
+    captureButton.className = "text-button";
+    captureButton.textContent = "Capture photo";
+
+    const stopCamera = () => {
+      stream.getTracks().forEach(track => track.stop());
+      video.srcObject = null;
+      overlay.remove();
+    };
+
+    cancelButton.addEventListener("click", stopCamera);
+    overlay.addEventListener("click", event => {
+      if (event.target === overlay) stopCamera();
+    });
+
+    captureButton.addEventListener("click", async () => {
+      if (!video.videoWidth || !video.videoHeight) {
+        updateSetupStatus("The camera is still starting. Try again in a moment.");
+        return;
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext("2d");
+      if (!context) {
+        updateSetupStatus("Unable to capture the camera image.");
+        return;
+      }
+
+      // Mirror the saved image to match the front-camera preview.
+      context.translate(canvas.width, 0);
+      context.scale(-1, 1);
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      canvas.toBlob(async blob => {
+        if (!blob) {
+          updateSetupStatus("Unable to capture the camera image.");
+          return;
+        }
+
+        try {
+          captureButton.disabled = true;
+          const photo = new File([blob], `player-${playerId}.jpg`, {
+            type: "image/jpeg",
+            lastModified: Date.now()
+          });
+          await setPlayerPhoto(playerId, photo);
+          stopCamera();
+          await refreshPlayerRoster();
+          updateSetupStatus("Player photo saved.");
+        } catch (error) {
+          captureButton.disabled = false;
+          console.error("Unable to save camera photo:", error);
+          updateSetupStatus(error.message || "Unable to save player photo.");
+        }
+      }, "image/jpeg", 0.92);
+    });
+
+    actions.append(cancelButton, captureButton);
+    dialog.append(video, actions);
+    overlay.append(dialog);
+    document.body.append(overlay);
+    await video.play();
+  } catch (error) {
+    stream?.getTracks().forEach(track => track.stop());
+    console.error("Unable to open front-facing camera:", error);
+    updateSetupStatus(
+      error?.name === "NotAllowedError"
+        ? "Camera permission was denied. Allow camera access and try again."
+        : "Unable to open the front-facing camera on this device."
+    );
+  }
 }
 
 async function handlePlayerPhotoUpload(event) {
