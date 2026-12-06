@@ -32,9 +32,31 @@ async function renderPackControls() {
   });
 }
 
+async function refreshPackControls() {
+  const activeSession = await getActiveSession();
+
+  setPackControlsDisabled(Boolean(activeSession));
+  await renderPackControls();
+
+  if (activeSession) {
+    setStatus("Pack choices are locked while a game is active.");
+  } else {
+    setStatus("Game ended. Choose your content packs for the next game.");
+  }
+}
+
+async function handleGameEnded() {
+  try {
+    await refreshPackControls();
+  } catch (error) {
+    console.error("Unable to refresh pack controls after ending the game:", error);
+    setStatus(error.message || "Unable to refresh content pack settings.");
+    setPackControlsDisabled(true);
+  }
+}
+
 async function initializePackControls() {
   try {
-    // These packs are not part of the current content release.
     for (const packId of UNUSED_PACK_IDS) {
       await setPackEnabled(packId, false);
     }
@@ -95,4 +117,6 @@ async function handlePackChange(event) {
 }
 
 document.addEventListener("change", handlePackChange);
+window.addEventListener("forest-game-ended", handleGameEnded);
+
 initializePackControls();
