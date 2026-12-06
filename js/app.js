@@ -232,28 +232,28 @@ async function refreshPlayerRoster() {
         cameraInput.type = "file";
         cameraInput.accept = "image/*";
         cameraInput.capture = "user";
-        cameraInput.addEventListener("click", event => {
-          const confirmed = window.confirm(
-            "WARNING! Unexpected Front Facing Camera opening. Everyone hats a surprise front facing camera.\n\nContinue?"
-          );
-
-          if (!confirmed) {
-            event.preventDefault();
-          }
-        });
         cameraInput.dataset.playerPhotoUpload = player.id;
         cameraInput.setAttribute(
           "aria-label",
           `Take a photo for ${player.name}`
         );
         cameraInput.disabled = locked;
+        cameraInput.style.position = "absolute";
+        cameraInput.style.width = "1px";
+        cameraInput.style.height = "1px";
+        cameraInput.style.opacity = "0";
+        cameraInput.style.pointerEvents = "none";
 
-        const cameraLabel = document.createElement("label");
-        cameraLabel.className = "text-button player-photo-upload";
-        cameraLabel.textContent = "Take photo";
-        cameraLabel.append(cameraInput);
+        const cameraButton = document.createElement("button");
+        cameraButton.type = "button";
+        cameraButton.className = "text-button player-photo-upload";
+        cameraButton.textContent = "Take Photo";
+        cameraButton.disabled = locked;
+        cameraButton.addEventListener("click", () => {
+          showCameraWarning(cameraInput);
+        });
 
-        photoControls.append(photoLabel, cameraLabel);
+        photoControls.append(photoLabel, cameraInput, cameraButton);
 
         if (player.photoId) {
           const removePhoto = document.createElement("button");
@@ -707,6 +707,79 @@ async function addPlayer() {
       ? "Player added. They can be selected in a future turn."
       : "Player added."
   );
+}
+
+function showCameraWarning(cameraInput) {
+  const overlay = document.createElement("div");
+  overlay.className = "camera-warning-overlay";
+  overlay.style.position = "fixed";
+  overlay.style.inset = "0";
+  overlay.style.zIndex = "10000";
+  overlay.style.display = "flex";
+  overlay.style.alignItems = "center";
+  overlay.style.justifyContent = "center";
+  overlay.style.padding = "1rem";
+  overlay.style.background = "rgba(0, 0, 0, 0.75)";
+
+  const dialog = document.createElement("section");
+  dialog.className = "camera-warning-dialog";
+  dialog.setAttribute("role", "alertdialog");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.setAttribute("aria-labelledby", "camera-warning-title");
+  dialog.style.width = "min(100%, 26rem)";
+  dialog.style.padding = "1.5rem";
+  dialog.style.borderRadius = "0.75rem";
+  dialog.style.background = "var(--panel, #171b16)";
+  dialog.style.color = "var(--text, #fff)";
+  dialog.style.border = "1px solid var(--accent, #8da56b)";
+  dialog.style.boxShadow = "0 1rem 3rem rgba(0, 0, 0, 0.45)";
+
+  const title = document.createElement("h2");
+  title.id = "camera-warning-title";
+  title.textContent = "Warning!";
+  title.style.marginTop = "0";
+
+  const message = document.createElement("p");
+  message.textContent =
+    "Unexpected Front Facing Camera. No one likes a surprise Front Facing Camera.";
+
+  const actions = document.createElement("div");
+  actions.style.display = "flex";
+  actions.style.justifyContent = "flex-end";
+  actions.style.gap = "0.75rem";
+  actions.style.marginTop = "1.25rem";
+
+  const cancelButton = document.createElement("button");
+  cancelButton.type = "button";
+  cancelButton.className = "text-button";
+  cancelButton.textContent = "Cancel";
+
+  const continueButton = document.createElement("button");
+  continueButton.type = "button";
+  continueButton.className = "text-button";
+  continueButton.textContent = "Continue";
+
+  const closeDialog = () => {
+    overlay.remove();
+  };
+
+  cancelButton.addEventListener("click", closeDialog);
+  continueButton.addEventListener("click", () => {
+    closeDialog();
+
+    // Keep the file-picker launch directly inside the user's Continue tap.
+    cameraInput.click();
+  });
+
+  overlay.addEventListener("click", event => {
+    if (event.target === overlay) closeDialog();
+  });
+
+  actions.append(cancelButton, continueButton);
+  dialog.append(title, message, actions);
+  overlay.append(dialog);
+  document.body.append(overlay);
+  continueButton.focus();
 }
 
 async function handlePlayerPhotoUpload(event) {
