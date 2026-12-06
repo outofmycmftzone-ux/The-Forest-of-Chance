@@ -1,9 +1,289 @@
-
 {
   "id": "classic",
   "name": "Classic",
   "version": 1,
-  "description": "Traditional truth and dare challenges, with humour, awkward moments, playful embarrassment and familiar party-game energy.",
-  "truths": [],
-  "dares": []
+  "truths": [
+    {
+      "id": "classic_truth_01",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What harmless thing do you do that would make you look deeply strange if someone watched you for a full day?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_02",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What do you pretend to understand because asking for an explanation now would be embarrassing?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_03",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s the pettiest thing you’ve ever been genuinely annoyed about?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_04",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What do you secretly think you’re better at than most people here?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_05",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s a tiny, ridiculous inconvenience that can ruin your mood?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_06",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s the most obvious hint you’ve ever failed to pick up on?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_07",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What opinion do you hold with unreasonable confidence despite having almost no evidence?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_08",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s something you do to seem more put-together than you actually are?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_09",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s the most embarrassing thing you’ve done while trying to look cool?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_10",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What everyday task do you still feel oddly unqualified to do as an adult?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_11",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s a compliment you received that you still think about?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_12",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s a completely irrational thing you’re competitive about?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_13",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s the most absurd excuse you’ve used to get out of something you didn’t want to do?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_14",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s a habit you have that you’re pretty sure would annoy you if someone else did it?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_15",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s the most ridiculous thing you’ve ever spent money on and defended afterward?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_16",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s something you claim not to care about that actually gets under your skin?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_17",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s the strangest thing you’ve done when you thought nobody could see you?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_18",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s a social situation where you never know what to do with your face or hands?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_19",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s a minor rule you’ve broken and then acted like you were a criminal mastermind?",
+      "requirements": {}
+    },
+    {
+      "id": "classic_truth_20",
+      "type": "truth",
+      "packId": "classic",
+      "text": "What’s one thing about your personality that your friends would recognize immediately, but you wish they wouldn’t?",
+      "requirements": {}
+    }
+  ],
+  "dares": [
+    {
+      "id": "classic_dare_01",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Act out a disastrous first date with an imaginary person. Play both people, and let the scene fall apart naturally.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_02",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Recreate your most embarrassing attempt to seem cool. Stay in character until the group guesses what you were trying to do.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_03",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Leave the room and make a dramatic entrance as if you’ve just arrived at the most important event of your life.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_04",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Act out being caught doing something embarrassing. Don’t say what it is; let the group guess.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_05",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Choose an everyday object and act out its entire life story, from hopeful beginnings to a humiliating final chapter.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_06",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Act out trying to leave a party where every goodbye turns into another awkward conversation.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_07",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Demonstrate how you would behave if you suddenly became famous for something deeply stupid.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_08",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Act out a person trying to look busy when their boss walks by. The group decides what your job is.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_09",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Perform a silent reenactment of your worst-ever attempt at flirting. The group guesses the situation.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_10",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Act out discovering that you’ve accidentally worn your clothes inside out in public. No words.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_11",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Pretend you’re an overly enthusiastic fitness instructor leading the group through a warm-up for a sport nobody has heard of.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_12",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Act out trying to hide that you’ve forgotten someone’s name while they keep giving you opportunities to say it.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_13",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Become a malfunctioning household appliance. The group names the appliance and gives you a problem to act out.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_14",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Act out receiving an award you absolutely did not deserve. Give the audience a full range of reactions without speaking.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_15",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Play a person trying to act normal after sending a text to the wrong group chat.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_16",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Act out a customer who has reached their breaking point over an extremely minor inconvenience.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_17",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Choose a player and silently act out what you think their most dramatic reaction would be to a spider in the room.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_18",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Act out trying to take a casual photo while everything around you keeps going wrong.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_19",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Play someone attempting to sneak out of a room without being noticed, while making every possible mistake.",
+      "requirements": {}
+    },
+    {
+      "id": "classic_dare_20",
+      "type": "dare",
+      "packId": "classic",
+      "text": "Act out a person who has just realized they’ve been confidently using a word incorrectly for years.",
+      "requirements": {}
+    }
+  ]
 }
