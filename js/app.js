@@ -232,6 +232,15 @@ async function refreshPlayerRoster() {
         cameraInput.type = "file";
         cameraInput.accept = "image/*";
         cameraInput.capture = "user";
+        cameraInput.addEventListener("click", event => {
+          const confirmed = window.confirm(
+            "WARNING! Unexpected Front Facing Camera opening. Everyone hats a surprise front facing camera.\n\nContinue?"
+          );
+
+          if (!confirmed) {
+            event.preventDefault();
+          }
+        });
         cameraInput.dataset.playerPhotoUpload = player.id;
         cameraInput.setAttribute(
           "aria-label",
