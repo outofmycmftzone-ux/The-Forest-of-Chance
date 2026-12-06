@@ -710,6 +710,7 @@ async function endGame() {
 
     state.activeSessionExists = false;
     setResumeAvailable(false);
+    window.dispatchEvent(new Event("forest-game-ended"));
     updateSetupSessionControls();
 
     hidePauseMenu();
