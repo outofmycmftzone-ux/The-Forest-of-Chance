@@ -1,6 +1,6 @@
 
 const CACHE_PREFIX = "forest-of-chance-";
-const CACHE_NAME = `${CACHE_PREFIX}v8`;
+const CACHE_NAME = `${CACHE_PREFIX}v9`;
 
 const APP_FILES = [
   "./",
