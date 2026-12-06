@@ -103,6 +103,26 @@ function navigate(screen) {
   state.currentScreen = screen;
 }
 
+function installBottleSpinAnimation() {
+  if (document.getElementById("forest-bottle-spin-style")) return;
+
+  const style = document.createElement("style");
+  style.id = "forest-bottle-spin-style";
+  style.textContent = `
+    @keyframes forest-bottle-spin-clockwise {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(1440deg); }
+    }
+
+    .bottle-stage.is-spinning .bottle {
+      animation: forest-bottle-spin-clockwise 2600ms
+        cubic-bezier(0.12, 0.72, 0.22, 1) both !important;
+      transform-origin: center center;
+    }
+  `;
+  document.head.append(style);
+}
+
 function clearTimers() {
   if (state.spinTimer) {
     window.clearTimeout(state.spinTimer);
@@ -522,7 +542,7 @@ async function showSelectedPlayer(player, turn, spin = false) {
     setBottleSpinning(false);
     await renderTurnPlayer(player);
     renderChallengeTypeSelection();
-  }, 3000);
+  }, 2600);
 }
 
 async function showPresentedChallenge(result) {
@@ -1345,6 +1365,7 @@ export async function initializeApp() {
     onAction: handleAction
   });
 
+  installBottleSpinAnimation();
   document.addEventListener("change", handlePlayerPhotoUpload);
 
   navigate("home");
