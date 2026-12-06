@@ -71,6 +71,11 @@ let visibilityChangeHandler = null;
 let rosterPhotoUrls = [];
 let turnPhotoUrl = null;
 
+let cameraDialog = null;
+let cameraStream = null;
+let cameraVideo = null;
+let cameraPlayerId = null;
+
 function updateStatus(message) {
   setStatus(message, "#app-status");
 }
@@ -139,6 +144,160 @@ async function renderTurnPlayer(player) {
   }
 
   renderPlayerReveal({ ...player, photoUrl });
+}
+
+function stopCameraStream() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+  }
+
+  if (cameraVideo) {
+    cameraVideo.srcObject = null;
+    cameraVideo = null;
+  }
+}
+
+function closeCameraDialog() {
+  stopCameraStream();
+
+  if (cameraDialog) {
+    if (cameraDialog.open) {
+      cameraDialog.close();
+    }
+
+    cameraDialog.remove();
+    cameraDialog = null;
+  }
+
+  cameraPlayerId = null;
+}
+
+async function openPlayerCamera(playerId, playerName) {
+  if (state.activeSessionExists) {
+    updateSetupStatus("Player photos cannot be changed during an active game.");
+    return;
+  }
+
+  if (!navigator.mediaDevices?.getUserMedia) {
+    updateSetupStatus("Camera access is not supported by this browser. Use Choose photo instead.");
+    return;
+  }
+
+  closeCameraDialog();
+  cameraPlayerId = playerId;
+
+  const dialog = document.createElement("dialog");
+  dialog.className = "player-camera-dialog";
+  dialog.setAttribute("aria-label", `Take a photo for ${playerName}`);
+
+  const title = document.createElement("h2");
+  title.textContent = `Take a photo for ${playerName}`;
+
+  const video = document.createElement("video");
+  video.autoplay = true;
+  video.muted = true;
+  video.playsInline = true;
+  video.setAttribute("aria-label", "Camera preview");
+
+  const controls = document.createElement("div");
+  controls.className = "player-camera-controls";
+
+  const captureButton = document.createElement("button");
+  captureButton.type = "button";
+  captureButton.className = "text-button";
+  captureButton.textContent = "Take photo";
+
+  const cancelButton = document.createElement("button");
+  cancelButton.type = "button";
+  cancelButton.className = "text-button";
+  cancelButton.textContent = "Cancel";
+
+  controls.append(captureButton, cancelButton);
+  dialog.append(title, video, controls);
+  document.body.append(dialog);
+
+  cameraDialog = dialog;
+  cameraVideo = video;
+
+  cancelButton.addEventListener("click", closeCameraDialog);
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    closeCameraDialog();
+  });
+
+  captureButton.addEventListener("click", async () => {
+    if (!cameraVideo || !cameraPlayerId) return;
+
+    const videoElement = cameraVideo;
+    const playerIdToSave = cameraPlayerId;
+
+    if (!videoElement.videoWidth || !videoElement.videoHeight) {
+      updateSetupStatus("The camera is not ready yet. Try again in a moment.");
+      return;
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = videoElement.videoWidth;
+    canvas.height = videoElement.videoHeight;
+
+    const context = canvas.getContext("2d");
+    if (!context) {
+      updateSetupStatus("Unable to capture the photo. Please try again.");
+      return;
+    }
+
+    context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+
+    const blob = await new Promise(resolve => {
+      canvas.toBlob(resolve, "image/jpeg", 0.9);
+    });
+
+    if (!blob) {
+      updateSetupStatus("Unable to capture the photo. Please try again.");
+      return;
+    }
+
+    try {
+      captureButton.disabled = true;
+      await setPlayerPhoto(
+        playerIdToSave,
+        new File([blob], `player-${playerIdToSave}.jpg`, {
+          type: "image/jpeg"
+        })
+      );
+
+      closeCameraDialog();
+      await refreshPlayerRoster();
+      updateSetupStatus("Player photo saved.");
+    } catch (error) {
+      console.error("Unable to save camera photo:", error);
+      updateSetupStatus(error.message || "Unable to save player photo.");
+      captureButton.disabled = false;
+    }
+  });
+
+  dialog.showModal();
+
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "user" } },
+      audio: false
+    });
+
+    if (cameraVideo && cameraDialog === dialog) {
+      cameraVideo.srcObject = cameraStream;
+      await cameraVideo.play();
+    }
+  } catch (error) {
+    console.error("Unable to access camera:", error);
+    closeCameraDialog();
+    updateSetupStatus(
+      error.name === "NotAllowedError"
+        ? "Camera permission was denied. Allow camera access or use Choose photo instead."
+        : "Unable to open the camera. Use Choose photo instead."
+    );
+  }
 }
 
 async function refreshPlayerRoster() {
@@ -216,19 +375,28 @@ async function refreshPlayerRoster() {
         const photoInput = document.createElement("input");
         photoInput.type = "file";
         photoInput.accept = "image/*";
-        photoInput.setAttribute("capture", "user");
         photoInput.dataset.playerPhotoUpload = player.id;
         photoInput.setAttribute(
           "aria-label",
-          `Upload a photo for ${player.name}`
+          `Choose a photo for ${player.name}`
         );
         photoInput.disabled = locked;
 
         const photoLabel = document.createElement("label");
         photoLabel.className = "text-button player-photo-upload";
-        photoLabel.textContent = player.photoId ? "Change photo" : "Add photo";
+        photoLabel.textContent = "Choose photo";
         photoLabel.append(photoInput);
-        photoControls.append(photoLabel);
+
+        const takePhotoButton = document.createElement("button");
+        takePhotoButton.type = "button";
+        takePhotoButton.className = "text-button";
+        takePhotoButton.textContent = "Take photo";
+        takePhotoButton.disabled = locked;
+        takePhotoButton.addEventListener("click", () => {
+          void openPlayerCamera(player.id, player.name);
+        });
+
+        photoControls.append(photoLabel, takePhotoButton);
 
         if (player.photoId) {
           const removePhoto = document.createElement("button");
@@ -1119,6 +1287,7 @@ export function getAppState() {
 }
 
 export function shutdownApp() {
+  closeCameraDialog();
   clearTimers();
   removeLifecycleListeners();
   destroyInterface();
