@@ -231,9 +231,7 @@ async function refreshPlayerRoster() {
         const cameraInput = document.createElement("input");
         cameraInput.type = "file";
         cameraInput.accept = "image/*";
-        cameraInput.capture = "user";
         cameraInput.dataset.playerPhotoUpload = player.id;
-        cameraInput.dataset.cameraCapture = "true";
         cameraInput.setAttribute(
           "aria-label",
           `Take a photo for ${player.name}`
@@ -875,7 +873,7 @@ async function dispatchAction(action, details) {
         await refreshPlayerRoster();
 
         updateSetupStatus(
-          "You have an unfinished game. Resume it or end it before starting a new one."
+          "You have an unfinished game. Resume it or end it before starting a new game."
         );
         return;
       }
