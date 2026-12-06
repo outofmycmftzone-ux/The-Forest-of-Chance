@@ -1,336 +1,407 @@
-import { getSetup } from "./setup.js";
-import { getPresentPlayers } from "./players.js";
-import { getPromptDeck } from "./prompts.js";
+import {
+  getRecord,
+  getAllRecords,
+  saveRecord,
+  runTransaction
+} from "./database.js";
 
-const VALID_BOUNDARIES = [
-  "publicAffection",
-  "coupleChallenges",
-  "privateChallenges",
-  "groupChallenges"
-];
+const DEFAULT_CONSENT = {
+  intimate: false,
+  flirty: false,
+  sexual: false
+};
 
-const VALID_CONSENT_CATEGORIES = new Set([
-  "ordinary",
-  "intimate",
-  "flirty",
-  "sexual"
-]);
+function createId(prefix) {
+  if (globalThis.crypto?.randomUUID) {
+    return `${prefix}_${crypto.randomUUID()}`;
+  }
 
-function getRequirements(prompt) {
-  return prompt?.requirements || {};
+  throw new Error("Secure ID generation is unavailable.");
 }
 
-function getAdditionalRequirements(prompt) {
-  const additional = getRequirements(prompt).additionalParticipants || {};
+function normalizeName(name) {
+  return String(name ?? "").trim();
+}
+
+function validateName(name) {
+  if (!name) {
+    throw new Error("A player name is required.");
+  }
+
+  if (name.length > 40) {
+    throw new Error("Player names cannot exceed 40 characters.");
+  }
+
+  return name;
+}
+
+function validatePhotoId(photoId) {
+  if (photoId !== null && typeof photoId !== "string") {
+    throw new Error("A photo ID must be a string or null.");
+  }
+
+  return photoId || null;
+}
+
+function normalizeConsent(consent = {}) {
+  const source =
+    consent && typeof consent === "object" && !Array.isArray(consent)
+      ? consent
+      : {};
 
   return {
-    minimum: additional.minimum ?? 0,
-    maximum: additional.maximum ?? 0,
-    selection: additional.selection ?? "none",
-    allowAssignedPartners: Boolean(additional.allowAssignedPartners)
+    intimate: source.intimate === true,
+    flirty: source.flirty === true,
+    sexual: source.sexual === true
   };
 }
 
-function getPromptConsentCategory(prompt) {
-  if (typeof prompt?.consentCategory === "string") {
-    return prompt.consentCategory;
+function normalizePlayer(player) {
+  if (!player || typeof player !== "object") {
+    return player;
   }
-
-  // Existing intimate-pack prompts are treated as intimate until explicitly
-  // categorized as flirty or sexual. Other existing prompts remain ordinary.
-  return prompt?.packId === "intimate" ? "intimate" : "ordinary";
-}
-
-export function playerHasPromptConsent(player, prompt) {
-  if (!player || !prompt) {
-    return false;
-  }
-
-  const category = getPromptConsentCategory(prompt);
-
-  if (!VALID_CONSENT_CATEGORIES.has(category)) {
-    return false;
-  }
-
-  if (category === "ordinary") {
-    return true;
-  }
-
-  return player.consent?.[category] === true;
-}
-
-function isIntimatePrompt(prompt) {
-  return prompt?.packId === "intimate";
-}
-
-function requiresPrivateBoundary(prompt) {
-  const requirements = getRequirements(prompt);
-
-  return (
-    requirements.privacy === "private" ||
-    requirements.boundaries?.includes("privateChallenges") ||
-    (isIntimatePrompt(prompt) && requirements.privacy !== "group")
-  );
-}
-
-function requiresGroupBoundary(prompt) {
-  const additional = getAdditionalRequirements(prompt);
-
-  return (
-    additional.minimum > 0 ||
-    additional.maximum > 0 ||
-    getRequirements(prompt).boundaries?.includes("groupChallenges")
-  );
-}
-
-function requiresCoupleBoundary(prompt) {
-  return (
-    isIntimatePrompt(prompt) &&
-    Boolean(getRequirements(prompt).partnerRequired)
-  );
-}
-
-function normalizeContext(context) {
-  if (context?.setup && Array.isArray(context.presentPlayers)) {
-    return context;
-  }
-
-  return null;
-}
-
-export async function getEligibilityContext() {
-  const [setup, presentPlayers] = await Promise.all([
-    getSetup(),
-    getPresentPlayers()
-  ]);
 
   return {
-    setup,
-    presentPlayers,
-    playersById: new Map(
-      presentPlayers.map(player => [player.id, player])
-    )
+    ...player,
+    consent: normalizeConsent(player.consent)
   };
 }
 
-export function isPlayerAvailable(player, context) {
-  const normalized = normalizeContext(context);
-
-  if (!player || !normalized) {
-    return false;
+function validateConsentChanges(consent) {
+  if (
+    !consent ||
+    typeof consent !== "object" ||
+    Array.isArray(consent)
+  ) {
+    throw new Error("Player consent preferences must be an object.");
   }
 
-  return normalized.presentPlayers.some(
-    present => present.id === player.id
-  );
-}
+  const allowed = new Set(Object.keys(DEFAULT_CONSENT));
 
-export function areBoundariesSatisfied(prompt, context) {
-  const normalized = normalizeContext(context);
+  for (const [category, enabled] of Object.entries(consent)) {
+    if (!allowed.has(category)) {
+      throw new Error(`Unknown consent category: ${category}`);
+    }
 
-  if (!normalized || !prompt) {
-    return false;
-  }
-
-  const enabled = normalized.setup.boundaries || {};
-  const requirements = getRequirements(prompt);
-  const requested = new Set(requirements.boundaries || []);
-
-  for (const boundary of requested) {
-    if (
-      !VALID_BOUNDARIES.includes(boundary) ||
-      enabled[boundary] !== true
-    ) {
-      return false;
+    if (typeof enabled !== "boolean") {
+      throw new Error(
+        `Consent preference "${category}" must be true or false.`
+      );
     }
   }
 
-  if (
-    requiresPrivateBoundary(prompt) &&
-    enabled.privateChallenges !== true
-  ) {
-    return false;
-  }
-
-  if (
-    requiresGroupBoundary(prompt) &&
-    enabled.groupChallenges !== true
-  ) {
-    return false;
-  }
-
-  if (
-    requiresCoupleBoundary(prompt) &&
-    enabled.coupleChallenges !== true
-  ) {
-    return false;
-  }
-
-  return true;
+  return consent;
 }
 
-export function isPartnerEligible(player, context) {
-  const normalized = normalizeContext(context);
+function createUpdatedPlayer(player, changes) {
+  const existing = normalizePlayer(player);
 
-  if (!player?.partnerId || !normalized) {
-    return false;
+  const updated = {
+    ...existing,
+    updatedAt: Date.now()
+  };
+
+  if (Object.prototype.hasOwnProperty.call(changes, "name")) {
+    updated.name = validateName(normalizeName(changes.name));
   }
 
-  const partner = normalized.playersById.get(player.partnerId);
+  if (Object.prototype.hasOwnProperty.call(changes, "photoId")) {
+    updated.photoId = validatePhotoId(changes.photoId);
+  }
 
-  return Boolean(
-    partner &&
-    partner.id !== player.id &&
-    partner.partnerId === player.id
-  );
+  if (Object.prototype.hasOwnProperty.call(changes, "isPresent")) {
+    updated.isPresent = Boolean(changes.isPresent);
+  }
+
+  if (Object.prototype.hasOwnProperty.call(changes, "consent")) {
+    validateConsentChanges(changes.consent);
+
+    updated.consent = {
+      ...existing.consent,
+      ...changes.consent
+    };
+  }
+
+  if (Object.prototype.hasOwnProperty.call(changes, "partnerId")) {
+    throw new Error(
+      "Use setPlayerPartner to change a partner assignment."
+    );
+  }
+
+  return updated;
 }
 
-export function getEligiblePartners(player, context) {
-  const normalized = normalizeContext(context);
+export async function getPlayers() {
+  const players = await getAllRecords("players");
 
-  if (!normalized || !isPartnerEligible(player, normalized)) {
-    return [];
-  }
-
-  const partner = normalized.playersById.get(player.partnerId);
-
-  return partner ? [partner] : [];
+  return players
+    .map(normalizePlayer)
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 }
 
-export function getEligibleAdditionalParticipants(
-  player,
-  prompt,
-  context
-) {
-  const normalized = normalizeContext(context);
+export async function getPlayer(playerId) {
+  if (!playerId) return null;
 
-  if (!normalized || !player || !prompt) {
-    return [];
+  const player = await getRecord("players", playerId);
+
+  return player ? normalizePlayer(player) : null;
+}
+
+export async function createPlayer(name) {
+  const timestamp = Date.now();
+
+  const player = {
+    id: createId("player"),
+    name: validateName(normalizeName(name)),
+    photoId: null,
+    partnerId: null,
+    isPresent: true,
+    consent: { ...DEFAULT_CONSENT },
+    createdAt: timestamp,
+    updatedAt: timestamp
+  };
+
+  await saveRecord("players", player);
+
+  return player;
+}
+
+export async function updatePlayer(playerId, changes = {}) {
+  if (!playerId) {
+    throw new Error("A player ID is required.");
   }
 
-  const requirements = getAdditionalRequirements(prompt);
-
-  if (requirements.maximum === 0) {
-    return [];
+  if (!changes || typeof changes !== "object" || Array.isArray(changes)) {
+    throw new Error("Player changes must be an object.");
   }
 
-  const activePartnerId = player.partnerId;
+  const existing = await getPlayer(playerId);
 
-  return normalized.presentPlayers.filter(candidate => {
-    if (candidate.id === player.id) {
-      return false;
+  if (!existing) {
+    throw new Error("Player not found.");
+  }
+
+  const updated = createUpdatedPlayer(existing, changes);
+  const photoChanged = existing.photoId !== updated.photoId;
+
+  if (photoChanged) {
+    await runTransaction(
+      ["players", "photos"],
+      "readwrite",
+      stores => {
+        stores.players.put(updated);
+
+        if (existing.photoId) {
+          stores.photos.delete(existing.photoId);
+        }
+      }
+    );
+  } else {
+    await saveRecord("players", updated);
+  }
+
+  return updated;
+}
+
+export async function setPlayerConsent(playerId, category, enabled) {
+  if (!Object.prototype.hasOwnProperty.call(DEFAULT_CONSENT, category)) {
+    throw new Error(`Unknown consent category: ${category}`);
+  }
+
+  if (typeof enabled !== "boolean") {
+    throw new Error("Consent preference must be true or false.");
+  }
+
+  return updatePlayer(playerId, {
+    consent: {
+      [category]: enabled
     }
-
-    if (
-      !requirements.allowAssignedPartners &&
-      candidate.id === activePartnerId
-    ) {
-      return false;
-    }
-
-    return playerHasPromptConsent(candidate, prompt);
   });
 }
 
-export function isPromptEligibleForPlayer(
-  prompt,
-  player,
-  context
-) {
-  const normalized = normalizeContext(context);
-
-  if (!normalized || !prompt || !isPlayerAvailable(player, normalized)) {
-    return false;
+export async function setPlayerPartner(playerId, partnerId) {
+  if (!playerId) {
+    throw new Error("A player ID is required.");
   }
 
-  if (!playerHasPromptConsent(player, prompt)) {
-    return false;
+  if (partnerId === playerId) {
+    throw new Error("A player cannot be their own partner.");
   }
 
-  if (!areBoundariesSatisfied(prompt, normalized)) {
-    return false;
+  const player = await getPlayer(playerId);
+
+  if (!player) {
+    throw new Error("Player not found.");
   }
 
-  const requirements = getRequirements(prompt);
+  if (partnerId !== null && partnerId !== undefined && partnerId !== "") {
+    const partner = await getPlayer(partnerId);
 
-  if (requirements.partnerRequired) {
-    if (!isPartnerEligible(player, normalized)) {
-      return false;
+    if (!partner) {
+      throw new Error("The selected partner does not exist.");
     }
 
-    const partner = normalized.playersById.get(player.partnerId);
+    const oldPlayerPartner = player.partnerId
+      ? await getPlayer(player.partnerId)
+      : null;
 
-    if (!playerHasPromptConsent(partner, prompt)) {
-      return false;
+    const oldSelectedPartnerPartner = partner.partnerId
+      ? await getPlayer(partner.partnerId)
+      : null;
+
+    const timestamp = Date.now();
+
+    const updatedPlayer = {
+      ...player,
+      partnerId: partner.id,
+      updatedAt: timestamp
+    };
+
+    const updatedPartner = {
+      ...partner,
+      partnerId: player.id,
+      updatedAt: timestamp
+    };
+
+    const recordsToUpdate = new Map();
+
+    if (
+      oldPlayerPartner &&
+      oldPlayerPartner.id !== partner.id &&
+      oldPlayerPartner.partnerId === player.id
+    ) {
+      recordsToUpdate.set(oldPlayerPartner.id, {
+        ...oldPlayerPartner,
+        partnerId: null,
+        updatedAt: timestamp
+      });
     }
-  }
 
-  const additional = getAdditionalRequirements(prompt);
+    if (
+      oldSelectedPartnerPartner &&
+      oldSelectedPartnerPartner.id !== player.id &&
+      oldSelectedPartnerPartner.id !== oldPlayerPartner?.id &&
+      oldSelectedPartnerPartner.partnerId === partner.id
+    ) {
+      recordsToUpdate.set(oldSelectedPartnerPartner.id, {
+        ...oldSelectedPartnerPartner,
+        partnerId: null,
+        updatedAt: timestamp
+      });
+    }
 
-  if (additional.maximum > 0) {
-    const candidates = getEligibleAdditionalParticipants(
-      player,
-      prompt,
-      normalized
+    recordsToUpdate.set(player.id, updatedPlayer);
+    recordsToUpdate.set(partner.id, updatedPartner);
+
+    await runTransaction(
+      ["players"],
+      "readwrite",
+      stores => {
+        recordsToUpdate.forEach(record => {
+          stores.players.put(record);
+        });
+      }
     );
 
-    if (candidates.length < additional.minimum) {
-      return false;
-    }
+    return {
+      player: updatedPlayer,
+      partner: updatedPartner
+    };
   }
+
+  const oldPartner = player.partnerId
+    ? await getPlayer(player.partnerId)
+    : null;
+
+  const timestamp = Date.now();
+
+  const updatedPlayer = {
+    ...player,
+    partnerId: null,
+    updatedAt: timestamp
+  };
+
+  await runTransaction(
+    ["players"],
+    "readwrite",
+    stores => {
+      stores.players.put(updatedPlayer);
+
+      if (oldPartner && oldPartner.partnerId === player.id) {
+        stores.players.put({
+          ...oldPartner,
+          partnerId: null,
+          updatedAt: timestamp
+        });
+      }
+    }
+  );
+
+  return {
+    player: updatedPlayer,
+    partner: oldPartner
+      ? {
+          ...oldPartner,
+          partnerId:
+            oldPartner.partnerId === player.id
+              ? null
+              : oldPartner.partnerId,
+          updatedAt: timestamp
+        }
+      : null
+  };
+}
+
+export async function removePlayer(playerId) {
+  if (!playerId) {
+    throw new Error("A player ID is required.");
+  }
+
+  const player = await getPlayer(playerId);
+
+  if (!player) {
+    return false;
+  }
+
+  const players = await getPlayers();
+  const timestamp = Date.now();
+
+  const affectedPlayers = players
+    .filter(candidate =>
+      candidate.id !== playerId &&
+      candidate.partnerId === playerId
+    )
+    .map(candidate => ({
+      ...candidate,
+      partnerId: null,
+      updatedAt: timestamp
+    }));
+
+  await runTransaction(
+    ["players", "photos"],
+    "readwrite",
+    stores => {
+      stores.players.delete(playerId);
+
+      if (player.photoId) {
+        stores.photos.delete(player.photoId);
+      }
+
+      affectedPlayers.forEach(candidate => {
+        stores.players.put(candidate);
+      });
+    }
+  );
 
   return true;
 }
 
-export function getEligiblePlayersForPrompt(
-  prompt,
-  context
-) {
-  const normalized = normalizeContext(context);
-
-  if (!normalized || !prompt) {
-    return [];
-  }
-
-  return normalized.presentPlayers.filter(player =>
-    isPromptEligibleForPlayer(prompt, player, normalized)
-  );
+export async function setPlayerAttendance(playerId, isPresent) {
+  return updatePlayer(playerId, { isPresent });
 }
 
-export async function getEligiblePromptsForPlayer(
-  playerId,
-  type,
-  context
-) {
-  const normalized = normalizeContext(context) ||
-    await getEligibilityContext();
+export async function getPresentPlayers() {
+  const players = await getPlayers();
 
-  const player = normalized.playersById.get(playerId);
-
-  if (!player) {
-    return [];
-  }
-
-  const deck = Array.isArray(type)
-    ? type
-    : await getPromptDeck(type);
-
-  return deck.filter(prompt =>
-    isPromptEligibleForPlayer(prompt, player, normalized)
-  );
-}
-
-export function getParticipantRequirements(prompt) {
-  const requirements = getRequirements(prompt);
-  const additional = getAdditionalRequirements(prompt);
-
-  return {
-    partnerRequired: Boolean(requirements.partnerRequired),
-    minimum: additional.minimum,
-    maximum: additional.maximum,
-    selection: additional.selection,
-    allowAssignedPartners: additional.allowAssignedPartners,
-    privacy: requirements.privacy || "group",
-    boundaries: [...(requirements.boundaries || [])]
-  };
+  return players.filter(player => player.isPresent === true);
 }
