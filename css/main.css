@@ -448,20 +448,17 @@ input[type="text"]::placeholder {
 
 .setup-pack-option {
   position: relative;
-  isolation: isolate;
   display: flex;
   min-height: 148px;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
+  gap: 12px;
   padding: 18px 10px;
   border: 1px solid rgba(191, 200, 198, 0.28);
-  background:
-    linear-gradient(145deg, rgba(191, 200, 198, 0.07), transparent 45%),
-    linear-gradient(180deg, #10251A, #07110C);
-  box-shadow:
-    3px 3px 0 rgba(191, 200, 198, 0.12),
-    6px 6px 0 rgba(7, 17, 12, 0.85),
-    0 10px 22px rgba(0, 0, 0, 0.28);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #10251A, #07110C);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
   color: var(--chrome);
   cursor: pointer;
   font-family: var(--font-display);
@@ -477,29 +474,36 @@ input[type="text"]::placeholder {
     color 180ms ease;
 }
 
-.setup-pack-option::after {
-  position: absolute;
-  z-index: -1;
-  inset: -5px -5px 5px 5px;
-  border: 1px solid rgba(191, 200, 198, 0.18);
-  background: linear-gradient(145deg, #10251A, #07110C);
-  box-shadow: 3px 3px 0 rgba(191, 200, 198, 0.08);
-  content: "";
-  transform: rotate(2deg);
-  transition: border-color 180ms ease;
-}
-
 .setup-pack-option::before {
-  position: absolute;
-  top: 20px;
-  left: 50%;
+  display: block;
+  position: static;
   color: var(--chrome);
   content: "♦";
   font-family: Georgia, serif;
   font-size: 2.6rem;
   line-height: 1;
-  text-shadow: 0 0 18px rgba(185, 255, 53, 0.1);
-  transform: translateX(-50%);
+  text-shadow: none;
+  transform: none;
+}
+
+.setup-pack-option:has(input[data-pack-setting="unfiltered"])::before {
+  content: "⛓";
+  font-family: Georgia, serif;
+  font-size: 2.35rem;
+}
+
+.setup-pack-option:has(input[data-pack-setting="unfiltered"])::after {
+  content: "╱";
+  position: absolute;
+  top: calc(50% - 35px);
+  left: 50%;
+  color: var(--chrome);
+  font-family: Arial, sans-serif;
+  font-size: 2.5rem;
+  font-weight: 300;
+  line-height: 1;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-8deg);
 }
 
 .setup-pack-option input {
@@ -513,39 +517,39 @@ input[type="text"]::placeholder {
 }
 
 .setup-pack-option:has(input:checked) {
-  border-color: var(--acid-green);
-  background:
-    radial-gradient(ellipse at 50% 25%, rgba(185, 255, 53, 0.1), transparent 65%),
-    linear-gradient(145deg, rgba(18, 63, 50, 0.8), #07110C 75%);
+  border-color: var(--neon-white);
+  background: linear-gradient(180deg, rgba(244, 255, 240, 0.12), #07110C);
   box-shadow:
-    3px 3px 0 rgba(185, 255, 53, 0.24),
-    6px 6px 0 rgba(7, 17, 12, 0.9),
-    0 0 24px rgba(185, 255, 53, 0.12);
+    0 0 0 1px rgba(244, 255, 240, 0.7),
+    0 0 12px rgba(244, 255, 240, 0.9),
+    0 0 30px rgba(244, 255, 240, 0.65),
+    0 0 55px rgba(244, 255, 240, 0.35);
   color: var(--neon-white);
   transform: translateY(-2px);
 }
 
 .setup-pack-option:has(input:checked)::before {
-  color: var(--acid-green);
-  text-shadow: 0 0 18px rgba(185, 255, 53, 0.28);
+  color: var(--neon-white);
+  text-shadow: 0 0 18px rgba(244, 255, 240, 0.9);
 }
 
-.setup-pack-option:has(input:checked)::after {
-  border-color: rgba(185, 255, 53, 0.3);
+.setup-pack-option:has(input[data-pack-setting="unfiltered"]:checked)::after {
+  color: var(--neon-white);
+  text-shadow: 0 0 18px rgba(244, 255, 240, 0.9);
 }
 
 .setup-pack-option:hover {
-  border-color: rgba(185, 255, 53, 0.65);
+  border-color: rgba(244, 255, 240, 0.65);
   transform: translateY(-2px);
 }
 
 .setup-pack-option:focus-within {
-  outline: 2px solid var(--acid-green);
+  outline: 2px solid var(--neon-white);
   outline-offset: 4px;
 }
 
 .setup-pack-option:has(input:focus-visible) {
-  outline: 2px solid var(--acid-green);
+  outline: 2px solid var(--neon-white);
   outline-offset: 4px;
 }
 
@@ -1284,8 +1288,16 @@ input[type="text"]::placeholder {
   }
 
   .setup-pack-option::before {
-    top: 18px;
     font-size: 2.3rem;
+  }
+
+  .setup-pack-option:has(input[data-pack-setting="unfiltered"])::before {
+    font-size: 2.1rem;
+  }
+
+  .setup-pack-option:has(input[data-pack-setting="unfiltered"])::after {
+    top: calc(50% - 31px);
+    font-size: 2.2rem;
   }
 
   .game-header {
