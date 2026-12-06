@@ -1,4 +1,3 @@
-
 :root {
   color-scheme: dark;
   --forest-black: #07110C;
@@ -411,6 +410,149 @@ input[type="text"]::placeholder {
   flex-shrink: 0;
   color: #C8A49B;
   font-size: 0.68rem;
+}
+
+/* Content pack deck selector */
+
+.setup-packs {
+  margin-top: 22px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(145deg, rgba(18, 63, 50, 0.2), transparent 65%),
+    var(--panel);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.18);
+}
+
+.setup-packs h2 {
+  margin: 0;
+  color: var(--neon-white);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.setup-packs > p {
+  margin: 10px 0 18px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.setup-pack-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.setup-pack-option {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 148px;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 18px 10px;
+  border: 1px solid rgba(191, 200, 198, 0.28);
+  background:
+    linear-gradient(145deg, rgba(191, 200, 198, 0.07), transparent 45%),
+    linear-gradient(180deg, #10251A, #07110C);
+  box-shadow:
+    3px 3px 0 rgba(191, 200, 198, 0.12),
+    6px 6px 0 rgba(7, 17, 12, 0.85),
+    0 10px 22px rgba(0, 0, 0, 0.28);
+  color: var(--chrome);
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-align: center;
+  text-transform: uppercase;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease,
+    color 180ms ease;
+}
+
+.setup-pack-option::after {
+  position: absolute;
+  z-index: -1;
+  inset: -5px -5px 5px 5px;
+  border: 1px solid rgba(191, 200, 198, 0.18);
+  background: linear-gradient(145deg, #10251A, #07110C);
+  box-shadow: 3px 3px 0 rgba(191, 200, 198, 0.08);
+  content: "";
+  transform: rotate(2deg);
+  transition: border-color 180ms ease;
+}
+
+.setup-pack-option::before {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  color: var(--chrome);
+  content: "♦";
+  font-family: Georgia, serif;
+  font-size: 2.6rem;
+  line-height: 1;
+  text-shadow: 0 0 18px rgba(185, 255, 53, 0.1);
+  transform: translateX(-50%);
+}
+
+.setup-pack-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.setup-pack-option:has(input:checked) {
+  border-color: var(--acid-green);
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(185, 255, 53, 0.1), transparent 65%),
+    linear-gradient(145deg, rgba(18, 63, 50, 0.8), #07110C 75%);
+  box-shadow:
+    3px 3px 0 rgba(185, 255, 53, 0.24),
+    6px 6px 0 rgba(7, 17, 12, 0.9),
+    0 0 24px rgba(185, 255, 53, 0.12);
+  color: var(--neon-white);
+  transform: translateY(-2px);
+}
+
+.setup-pack-option:has(input:checked)::before {
+  color: var(--acid-green);
+  text-shadow: 0 0 18px rgba(185, 255, 53, 0.28);
+}
+
+.setup-pack-option:has(input:checked)::after {
+  border-color: rgba(185, 255, 53, 0.3);
+}
+
+.setup-pack-option:hover {
+  border-color: rgba(185, 255, 53, 0.65);
+  transform: translateY(-2px);
+}
+
+.setup-pack-option:focus-within {
+  outline: 2px solid var(--acid-green);
+  outline-offset: 4px;
+}
+
+.setup-pack-option:has(input:focus-visible) {
+  outline: 2px solid var(--acid-green);
+  outline-offset: 4px;
+}
+
+.setup-pack-hint {
+  margin: 18px 0 0 !important;
+  color: var(--muted);
+  font-size: 0.72rem !important;
 }
 
 .setup-status {
@@ -925,6 +1067,7 @@ input[type="text"]::placeholder {
 }
 
 /* In-game confirmation */
+
 .confirmation-overlay {
   position: fixed;
   z-index: 20;
@@ -1124,6 +1267,25 @@ input[type="text"]::placeholder {
   .setup-player-entry,
   .setup-roster {
     padding: 16px;
+  }
+
+  .setup-packs {
+    padding: 16px;
+  }
+
+  .setup-pack-options {
+    gap: 12px;
+  }
+
+  .setup-pack-option {
+    min-height: 132px;
+    padding: 16px 8px;
+    font-size: 0.7rem;
+  }
+
+  .setup-pack-option::before {
+    top: 18px;
+    font-size: 2.3rem;
   }
 
   .game-header {
