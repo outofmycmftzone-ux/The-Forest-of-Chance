@@ -231,6 +231,7 @@ async function refreshPlayerRoster() {
         const cameraInput = document.createElement("input");
         cameraInput.type = "file";
         cameraInput.accept = "image/*";
+        cameraInput.capture = "user";
         cameraInput.dataset.playerPhotoUpload = player.id;
         cameraInput.setAttribute(
           "aria-label",
