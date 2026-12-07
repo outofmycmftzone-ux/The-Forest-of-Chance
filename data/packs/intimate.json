@@ -4,47 +4,247 @@
   "version": 1,
   "description": "Sensual, romantic, adventurous and explicit adult questions and challenges, including private and partner-focused experiences.",
   "truths": [
-    "What's the most awkward way you've ever been interrupted during a private moment?",
-    "Which celebrity crush from your twenties still gets a free pass if they walked into the room right now?",
-    "Have you ever pretended to be more experienced than you actually were? How did that go?",
-    "What's the most surprising thing you've learned about yourself in the last few years regarding attraction?",
-    "What's the weirdest place you've ever hooked up, and did anyone almost catch you?",
-    "If you had to rate your dirty-talk skills on a scale of 1 to 10, what number are you giving yourself?",
-    "What's one intimate preference you discovered embarrassingly late in life?",
-    "Have you ever sent a risky text to the wrong person? What happened next?",
-    "Have you ever Googled something intimate out of pure curiosity and been shocked by the results?",
-    "What's the most ridiculous thing you've done to impress someone you were attracted to?",
-    "What's the closest you've come to admitting a crush at the wrong time?",
-    "What's a slightly unusual turn-on that still surprises you?",
-    "Describe the worst timing you've ever experienced for an intimate moment.",
-    "If you had a hall pass for any living celebrity, who would it be and why that person?",
-    "What's something sensual you enjoy that still feels a little embarrassing to say out loud?",
-    "What's a harmless intimate misunderstanding you've had that seems funny now?",
-    "What's the most unexpected compliment you've received about your body or energy?",
-    "What's your most unreliable 'tell' when you're attracted to someone?",
-    "What's a silly or unexpected thing that can make someone more attractive to you?",
-    "Have you ever been caught looking at someone a little too long and had to pretend you weren't?"
+    {
+      "id": "intimate-truth-001",
+      "type": "truth",
+      "text": "What's the most awkward way you've ever been interrupted during a private moment?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-002",
+      "type": "truth",
+      "text": "Which celebrity crush from your twenties still gets a free pass if they walked into the room right now?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-003",
+      "type": "truth",
+      "text": "Have you ever pretended to be more experienced than you actually were? How did that go?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-004",
+      "type": "truth",
+      "text": "What's the most surprising thing you've learned about yourself in the last few years regarding attraction?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-005",
+      "type": "truth",
+      "text": "What's the weirdest place you've ever hooked up, and did anyone almost catch you?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-006",
+      "type": "truth",
+      "text": "If you had to rate your dirty-talk skills on a scale of 1 to 10, what number are you giving yourself?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-007",
+      "type": "truth",
+      "text": "What's one intimate preference you discovered embarrassingly late in life?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-008",
+      "type": "truth",
+      "text": "Have you ever sent a risky text to the wrong person? What happened next?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-009",
+      "type": "truth",
+      "text": "Have you ever Googled something intimate out of pure curiosity and been shocked by the results?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-010",
+      "type": "truth",
+      "text": "What's the most ridiculous thing you've done to impress someone you were attracted to?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-011",
+      "type": "truth",
+      "text": "What's the closest you've come to admitting a crush at the wrong time?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-012",
+      "type": "truth",
+      "text": "What's a slightly unusual turn-on that still surprises you?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-013",
+      "type": "truth",
+      "text": "Describe the worst timing you've ever experienced for an intimate moment.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-014",
+      "type": "truth",
+      "text": "If you had a hall pass for any living celebrity, who would it be and why that person?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-015",
+      "type": "truth",
+      "text": "What's something sensual you enjoy that still feels a little embarrassing to say out loud?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-016",
+      "type": "truth",
+      "text": "What's a harmless intimate misunderstanding you've had that seems funny now?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-017",
+      "type": "truth",
+      "text": "What's the most unexpected compliment you've received about your body or energy?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-018",
+      "type": "truth",
+      "text": "What's your most unreliable 'tell' when you're attracted to someone?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-019",
+      "type": "truth",
+      "text": "What's a silly or unexpected thing that can make someone more attractive to you?",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-truth-020",
+      "type": "truth",
+      "text": "Have you ever been caught looking at someone a little too long and had to pretend you weren't?",
+      "packId": "intimate"
+    }
   ],
   "dares": [
-    "Sing the chorus of a song you know in an absurdly seductive voice.",
-    "Do your best runway walk across the room, then finish with a completely over-the-top pose.",
-    "Put an ice cube down the front of your shirt and keep a straight face until it falls out.",
-    "Give a dramatic, heartfelt acceptance speech for winning an award nobody has ever heard of.",
-    "Read the label on a nearby product like you're announcing the most exciting discovery in human history.",
-    "Do ten seconds of your most ridiculous dance move. No repeating the same move twice.",
-    "Deliver a cheesy pickup line to a household object and act like it just changed your life.",
-    "Balance a small, safe object on your head and walk five steps without dropping it.",
-    "Re-create the most embarrassing way you've ever tried to impress someone, without naming them.",
-    "Give a weather report for the room you're in, including a dramatic forecast.",
-    "Do your best impression of someone trying very hard to look cool while clearly failing.",
-    "Make up a ridiculous perfume or cologne name and give it a thirty-second commercial.",
-    "Perform a slow-motion celebration as if you've just won the biggest prize of your life.",
-    "Let the group choose a harmless word. Work it naturally into your next three sentences.",
-    "Give a celebrity of your choice an exaggerated, flirtatious compliment as if you're accepting an award beside them.",
-    "Do five squats while narrating them like a dramatic sports commentator.",
-    "Pretend you're in a cooking show and passionately explain how to make the simplest snack nearby.",
-    "Make up a short, ridiculous jingle about the person to your left.",
-    "Do your best dramatic soap-opera reaction to being told the last slice of pizza is gone.",
-    "Blow a theatrical kiss toward the ceiling, take a bow, and sit down like you've just finished a world tour."
+    {
+      "id": "intimate-dare-001",
+      "type": "dare",
+      "text": "Sing the chorus of a song you know in an absurdly seductive voice.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-002",
+      "type": "dare",
+      "text": "Do your best runway walk across the room, then finish with a completely over-the-top pose.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-003",
+      "type": "dare",
+      "text": "Put an ice cube down the front of your shirt and keep a straight face until it falls out.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-004",
+      "type": "dare",
+      "text": "Give a dramatic, heartfelt acceptance speech for winning an award nobody has ever heard of.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-005",
+      "type": "dare",
+      "text": "Read the label on a nearby product like you're announcing the most exciting discovery in human history.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-006",
+      "type": "dare",
+      "text": "Do ten seconds of your most ridiculous dance move. No repeating the same move twice.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-007",
+      "type": "dare",
+      "text": "Deliver a cheesy pickup line to a household object and act like it just changed your life.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-008",
+      "type": "dare",
+      "text": "Balance a small, safe object on your head and walk five steps without dropping it.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-009",
+      "type": "dare",
+      "text": "Re-create the most embarrassing way you've ever tried to impress someone, without naming them.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-010",
+      "type": "dare",
+      "text": "Give a weather report for the room you're in, including a dramatic forecast.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-011",
+      "type": "dare",
+      "text": "Do your best impression of someone trying very hard to look cool while clearly failing.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-012",
+      "type": "dare",
+      "text": "Make up a ridiculous perfume or cologne name and give it a thirty-second commercial.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-013",
+      "type": "dare",
+      "text": "Perform a slow-motion celebration as if you've just won the biggest prize of your life.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-014",
+      "type": "dare",
+      "text": "Let the group choose a harmless word. Work it naturally into your next three sentences.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-015",
+      "type": "dare",
+      "text": "Give a celebrity of your choice an exaggerated, flirtatious compliment as if you're accepting an award beside them.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-016",
+      "type": "dare",
+      "text": "Do five squats while narrating them like a dramatic sports commentator.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-017",
+      "type": "dare",
+      "text": "Pretend you're in a cooking show and passionately explain how to make the simplest snack nearby.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-018",
+      "type": "dare",
+      "text": "Make up a short, ridiculous jingle about the person to your left.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-019",
+      "type": "dare",
+      "text": "Do your best dramatic soap-opera reaction to being told the last slice of pizza is gone.",
+      "packId": "intimate"
+    },
+    {
+      "id": "intimate-dare-020",
+      "type": "dare",
+      "text": "Blow a theatrical kiss toward the ceiling, take a bow, and sit down like you've just finished a world tour.",
+      "packId": "intimate"
+    }
   ]
 }
