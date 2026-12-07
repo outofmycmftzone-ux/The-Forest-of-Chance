@@ -1,9 +1,50 @@
-
 {
   "id": "intimate",
   "name": "Intimate",
   "version": 1,
   "description": "Sensual, romantic, adventurous and explicit adult questions and challenges, including private and partner-focused experiences.",
-  "truths": [],
-  "dares": []
+  "truths": [
+    "What's the most awkward way you've ever been interrupted during a private moment?",
+    "Which celebrity crush from your twenties still gets a free pass if they walked into the room right now?",
+    "Have you ever pretended to be more experienced than you actually were? How did that go?",
+    "What's the most surprising thing you've learned about yourself in the last few years regarding attraction?",
+    "What's the weirdest place you've ever hooked up, and did anyone almost catch you?",
+    "If you had to rate your dirty-talk skills on a scale of 1 to 10, what number are you giving yourself?",
+    "What's one intimate preference you discovered embarrassingly late in life?",
+    "Have you ever sent a risky text to the wrong person? What happened next?",
+    "Have you ever Googled something intimate out of pure curiosity and been shocked by the results?",
+    "What's the most ridiculous thing you've done to impress someone you were attracted to?",
+    "What's the closest you've come to admitting a crush at the wrong time?",
+    "What's a slightly unusual turn-on that still surprises you?",
+    "Describe the worst timing you've ever experienced for an intimate moment.",
+    "If you had a hall pass for any living celebrity, who would it be and why that person?",
+    "What's something sensual you enjoy that still feels a little embarrassing to say out loud?",
+    "What's a harmless intimate misunderstanding you've had that seems funny now?",
+    "What's the most unexpected compliment you've received about your body or energy?",
+    "What's your most unreliable 'tell' when you're attracted to someone?",
+    "What's a silly or unexpected thing that can make someone more attractive to you?",
+    "Have you ever been caught looking at someone a little too long and had to pretend you weren't?"
+  ],
+  "dares": [
+    "Sing the chorus of a song you know in an absurdly seductive voice.",
+    "Do your best runway walk across the room, then finish with a completely over-the-top pose.",
+    "Put an ice cube down the front of your shirt and keep a straight face until it falls out.",
+    "Give a dramatic, heartfelt acceptance speech for winning an award nobody has ever heard of.",
+    "Read the label on a nearby product like you're announcing the most exciting discovery in human history.",
+    "Do ten seconds of your most ridiculous dance move. No repeating the same move twice.",
+    "Deliver a cheesy pickup line to a household object and act like it just changed your life.",
+    "Balance a small, safe object on your head and walk five steps without dropping it.",
+    "Re-create the most embarrassing way you've ever tried to impress someone, without naming them.",
+    "Give a weather report for the room you're in, including a dramatic forecast.",
+    "Do your best impression of someone trying very hard to look cool while clearly failing.",
+    "Make up a ridiculous perfume or cologne name and give it a thirty-second commercial.",
+    "Perform a slow-motion celebration as if you've just won the biggest prize of your life.",
+    "Let the group choose a harmless word. Work it naturally into your next three sentences.",
+    "Give a celebrity of your choice an exaggerated, flirtatious compliment as if you're accepting an award beside them.",
+    "Do five squats while narrating them like a dramatic sports commentator.",
+    "Pretend you're in a cooking show and passionately explain how to make the simplest snack nearby.",
+    "Make up a short, ridiculous jingle about the person to your left.",
+    "Do your best dramatic soap-opera reaction to being told the last slice of pizza is gone.",
+    "Blow a theatrical kiss toward the ceiling, take a bow, and sit down like you've just finished a world tour."
+  ]
 }
