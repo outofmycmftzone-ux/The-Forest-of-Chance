@@ -1054,7 +1054,7 @@ async function finishTurn(result) {
         error.message || "Unable to start the next turn."
       );
     }
-  }, 1500);
+  }, 500);
 }
 
 async function endGame() {
