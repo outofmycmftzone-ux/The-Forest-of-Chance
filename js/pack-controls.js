@@ -1,8 +1,8 @@
 import { getSetup, setPackEnabled } from "./setup.js";
 import { getActiveSession } from "./session.js";
 
-const PACK_IDS = ["classic", "unfiltered"];
-const UNUSED_PACK_IDS = ["intimate", "wildcard"];
+const PACK_IDS = ["classic", "unfiltered", "intimate"];
+const UNUSED_PACK_IDS = ["wildcard"];
 
 function getControls() {
   return PACK_IDS
